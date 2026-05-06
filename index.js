@@ -27,7 +27,7 @@ const client = new Client({
 });
 
 const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8";
-const CLIENT_ID = "150121135046";
+const CLIENT_ID = "1501211350464991363";
 
 const CO_OWNER_ROLE = "1498188043016999012";
 
