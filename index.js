@@ -340,7 +340,7 @@ client.on('interactionCreate', async interaction => {
     // Gamemode Select
     if (interaction.customId === 'gamemode_select') {
 
-      // Remove OLD waitlist roles
+      // Remove old roles
       for (const key in roleCache) {
 
         const oldRole =
@@ -357,7 +357,7 @@ client.on('interactionCreate', async interaction => {
 
       const selectedModes = [];
 
-      // Add NEW selected roles
+      // Add selected roles
       for (const value of interaction.values) {
 
         const roleId = roleCache[value];
@@ -376,21 +376,60 @@ client.on('interactionCreate', async interaction => {
 
       const data = userData[interaction.user.id];
 
-      let finalMessage =
-        `✅ Registration Complete!\n\n` +
-        `👤 Username: ${data.username}\n` +
-        `🌍 Region: ${data.region}\n` +
-        `💎 Account Type: ${data.accountType}\n`;
+      // Skin Logic
+      let skinUrl;
 
-      if (data.email) {
-        finalMessage += `📧 Email: ${data.email}\n`;
+      if (data.accountType === 'premium') {
+
+        skinUrl =
+          `https://crafatar.com/avatars/${data.username}`;
+
+      } else {
+
+        skinUrl =
+          `https://crafatar.com/avatars/Steve`;
       }
 
-      finalMessage +=
-        `\n🎮 Selected Waitlists:\n• ${selectedModes.join('\n• ')}`;
+      // Final Embed
+      const finalEmbed = new EmbedBuilder()
+        .setTitle('✅ Registration Complete!')
+        .setColor('Green')
+        .setThumbnail(skinUrl)
+        .addFields(
+          {
+            name: '👤 Username',
+            value: data.username,
+            inline: true
+          },
+          {
+            name: '🌍 Region',
+            value: data.region,
+            inline: true
+          },
+          {
+            name: '💎 Account Type',
+            value: data.accountType,
+            inline: true
+          },
+          {
+            name: '🎮 Selected Waitlists',
+            value: selectedModes.join('\n'),
+            inline: false
+          }
+        );
+
+      // Email only for premium
+      if (data.email) {
+
+        finalEmbed.addFields({
+          name: '📧 Email',
+          value: data.email,
+          inline: false
+        });
+      }
 
       await interaction.reply({
-        content: finalMessage,
+        embeds: [finalEmbed],
         ephemeral: true
       });
     }
