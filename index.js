@@ -8,7 +8,8 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  StringSelectMenuBuilder
+  StringSelectMenuBuilder,
+  PermissionsBitField
 } = require('discord.js');
 
 const TOKEN = 'MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8';
@@ -18,13 +19,16 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// ROLE IDs
-const roles = {
-  neth: '1330928638513778779',
-  pot: '1330928697124982904',
-  uhc: '1330928772689428510',
-  smp: '1330928789794062336'
+// Role Names
+const roleNames = {
+  neth: 'Netherite',
+  pot: 'Potion',
+  uhc: 'UHC',
+  smp: 'SMP'
 };
+
+// Store Role IDs
+const roles = {};
 
 // Slash Commands
 const commands = [
@@ -54,8 +58,36 @@ const rest = new REST({ version: '10' }).setToken(TOKEN);
 })();
 
 // Bot Ready
-client.once('ready', () => {
+client.once('ready', async () => {
+
   console.log(`Logged in as ${client.user.tag}`);
+
+  // Auto Create Roles
+  for (const key in roleNames) {
+
+    const guilds = client.guilds.cache;
+
+    guilds.forEach(async guild => {
+
+      let role = guild.roles.cache.find(
+        r => r.name === roleNames[key]
+      );
+
+      // Create Role if not exists
+      if (!role) {
+
+        role = await guild.roles.create({
+          name: roleNames[key],
+          color: 'Red',
+          permissions: []
+        });
+
+        console.log(`Created role: ${role.name}`);
+      }
+
+      roles[key] = role.id;
+    });
+  }
 });
 
 // Interaction Handler
@@ -82,7 +114,7 @@ client.on('interactionCreate', async interaction => {
         .setLabel('Register / Update Profile')
         .setStyle(ButtonStyle.Success);
 
-      // Dropdown Menu
+      // Dropdown
       const menu = new StringSelectMenuBuilder()
         .setCustomId('gamemode_select')
         .setPlaceholder('Select a gamemode')
@@ -127,7 +159,7 @@ client.on('interactionCreate', async interaction => {
     }
   }
 
-  // Dropdown Menu
+  // Dropdown Roles
   if (interaction.isStringSelectMenu()) {
 
     if (interaction.customId === 'gamemode_select') {
