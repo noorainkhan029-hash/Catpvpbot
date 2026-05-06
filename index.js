@@ -36,7 +36,7 @@ const client = new Client({
   partials: [Partials.Channel]
 });
 
-// ================= DATA =================
+// ================= LOAD DATA =================
 
 let profiles = {};
 let queues = {};
@@ -45,6 +45,28 @@ let queueMessages = {};
 if (fs.existsSync("./profiles.json")) {
   profiles = JSON.parse(
     fs.readFileSync("./profiles.json")
+  );
+}
+
+if (fs.existsSync("./queues.json")) {
+  queues = JSON.parse(
+    fs.readFileSync("./queues.json")
+  );
+}
+
+// ================= SAVE FUNCTIONS =================
+
+function saveProfiles() {
+  fs.writeFileSync(
+    "./profiles.json",
+    JSON.stringify(profiles, null, 2)
+  );
+}
+
+function saveQueues() {
+  fs.writeFileSync(
+    "./queues.json",
+    JSON.stringify(queues, null, 2)
   );
 }
 
@@ -173,8 +195,38 @@ ${queueList}
 ━━━━━━━━━━━━━━━━━━
 
 Players in Queue: ${queue.length}/20
-    `)
-    .setImage("https://i.imgur.com/8Km9tLL.jpeg");
+    `);
+}
+
+// ================= UPDATE QUEUE MESSAGE =================
+
+async function updateQueueMessage(gamemode, tester) {
+
+  const data = queueMessages[gamemode];
+
+  if (!data) return;
+
+  try {
+
+    const channel =
+      await client.channels.fetch(
+        data.channelId
+      );
+
+    const msg =
+      await channel.messages.fetch(
+        data.messageId
+      );
+
+    await msg.edit({
+      embeds: [
+        queueEmbed(gamemode, tester)
+      ]
+    });
+
+  } catch (err) {
+    console.log(err);
+  }
 }
 
 // ================= INTERACTIONS =================
@@ -202,7 +254,7 @@ Then select gamemode.
 • Contact Email
       `);
 
-    const registerRow =
+    const row1 =
       new ActionRowBuilder().addComponents(
 
         new ButtonBuilder()
@@ -211,11 +263,11 @@ Then select gamemode.
           .setStyle(ButtonStyle.Success)
       );
 
-    const menuRow =
+    const row2 =
       new ActionRowBuilder().addComponents(
 
         new StringSelectMenuBuilder()
-          .setCustomId("gamemode")
+          .setCustomId("gamemode_select")
           .setPlaceholder("Select gamemode")
           .addOptions([
             {
@@ -239,7 +291,7 @@ Then select gamemode.
 
     return interaction.reply({
       embeds: [embed],
-      components: [registerRow, menuRow]
+      components: [row1, row2]
     });
   }
 
@@ -266,6 +318,7 @@ Then select gamemode.
       interaction.options.getString("gamemode");
 
     queues[gamemode] = [];
+    saveQueues();
 
     const embed =
       queueEmbed(
@@ -326,35 +379,17 @@ Then select gamemode.
 
     const removed = queue.shift();
 
+    saveQueues();
+
+    await updateQueueMessage(
+      gamemode,
+      interaction.user
+    );
+
     const nextPlayer =
       queue.length > 0
         ? `<@${queue[0]}>`
         : "Nobody";
-
-    const data =
-      queueMessages[gamemode];
-
-    if (data) {
-
-      const channel =
-        await client.channels.fetch(
-          data.channelId
-        );
-
-      const msg =
-        await channel.messages.fetch(
-          data.messageId
-        );
-
-      await msg.edit({
-        embeds: [
-          queueEmbed(
-            gamemode,
-            interaction.user
-          )
-        ]
-      });
-    }
 
     return interaction.reply({
       content:
@@ -523,10 +558,7 @@ ${rank}
         )
     };
 
-    fs.writeFileSync(
-      "./profiles.json",
-      JSON.stringify(profiles, null, 2)
-    );
+    saveProfiles();
 
     return interaction.reply({
       content:
@@ -539,7 +571,7 @@ ${rank}
 
   if (
     interaction.isStringSelectMenu() &&
-    interaction.customId === "gamemode"
+    interaction.customId === "gamemode_select"
   ) {
 
     if (!profiles[interaction.user.id]) {
@@ -602,30 +634,12 @@ ${rank}
 
     queue.push(interaction.user.id);
 
-    const data =
-      queueMessages[gamemode];
+    saveQueues();
 
-    if (data) {
-
-      const channel =
-        await client.channels.fetch(
-          data.channelId
-        );
-
-      const msg =
-        await channel.messages.fetch(
-          data.messageId
-        );
-
-      await msg.edit({
-        embeds: [
-          queueEmbed(
-            gamemode,
-            interaction.user
-          )
-        ]
-      });
-    }
+    await updateQueueMessage(
+      gamemode,
+      interaction.user
+    );
 
     return interaction.reply({
       content:
@@ -656,30 +670,12 @@ ${rank}
 
     queues[gamemode] = queue;
 
-    const data =
-      queueMessages[gamemode];
+    saveQueues();
 
-    if (data) {
-
-      const channel =
-        await client.channels.fetch(
-          data.channelId
-        );
-
-      const msg =
-        await channel.messages.fetch(
-          data.messageId
-        );
-
-      await msg.edit({
-        embeds: [
-          queueEmbed(
-            gamemode,
-            interaction.user
-          )
-        ]
-      });
-    }
+    await updateQueueMessage(
+      gamemode,
+      interaction.user
+    );
 
     return interaction.reply({
       content:
