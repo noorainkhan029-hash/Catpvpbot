@@ -16,6 +16,16 @@ const {
   ChannelType
 } = require("discord.js");
 
+const fs = require("fs");
+
+// ================= CONFIG =================
+
+const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8";
+const CLIENT_ID = "1501211350464991363";
+const CO_OWNER_ROLE = "1498188043016999012";
+
+// ================= CLIENT =================
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -26,31 +36,37 @@ const client = new Client({
   partials: [Partials.Channel]
 });
 
-const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8";
-const CLIENT_ID = "1501211350464991363";
+// ================= DATA =================
 
-const CO_OWNER_ROLE = "1498188043016999012";
+let profiles = {};
+let queues = {};
+let queueMessages = {};
 
-const profiles = new Map();
-const queues = new Map();
-const activeQueueMessages = new Map();
+if (fs.existsSync("./profiles.json")) {
+  profiles = JSON.parse(
+    fs.readFileSync("./profiles.json")
+  );
+}
+
+// ================= COMMANDS =================
 
 client.once("ready", async () => {
+
   console.log(`${client.user.tag} online`);
 
   const commands = [
 
     new SlashCommandBuilder()
       .setName("setup")
-      .setDescription("Setup waitlist panel"),
+      .setDescription("Send setup panel"),
 
     new SlashCommandBuilder()
       .setName("openqueue")
-      .setDescription("Open a queue")
+      .setDescription("Open queue")
       .addStringOption(option =>
         option
           .setName("gamemode")
-          .setDescription("Select gamemode")
+          .setDescription("Gamemode")
           .setRequired(true)
           .addChoices(
             { name: "Netherite", value: "netherite" },
@@ -62,27 +78,39 @@ client.once("ready", async () => {
 
     new SlashCommandBuilder()
       .setName("next")
-      .setDescription("Move queue to next player")
+      .setDescription("Move to next player")
       .addStringOption(option =>
         option
           .setName("gamemode")
-          .setDescription("Gamemode")
+          .setDescription("Queue")
           .setRequired(true)
+          .addChoices(
+            { name: "Netherite", value: "netherite" },
+            { name: "Crystal", value: "crystal" },
+            { name: "Potion", value: "potion" },
+            { name: "SMP", value: "smp" }
+          )
       ),
 
     new SlashCommandBuilder()
       .setName("test")
-      .setDescription("Create testing channel")
+      .setDescription("Start testing")
       .addStringOption(option =>
         option
           .setName("gamemode")
-          .setDescription("Gamemode")
+          .setDescription("Queue")
           .setRequired(true)
+          .addChoices(
+            { name: "Netherite", value: "netherite" },
+            { name: "Crystal", value: "crystal" },
+            { name: "Potion", value: "potion" },
+            { name: "SMP", value: "smp" }
+          )
       ),
 
     new SlashCommandBuilder()
       .setName("result")
-      .setDescription("Post test result")
+      .setDescription("Post result")
       .addUserOption(option =>
         option
           .setName("user")
@@ -92,7 +120,7 @@ client.once("ready", async () => {
       .addStringOption(option =>
         option
           .setName("rank")
-          .setDescription("Rank earned")
+          .setDescription("Rank")
           .setRequired(true)
       )
       .addStringOption(option =>
@@ -114,123 +142,140 @@ client.once("ready", async () => {
   console.log("Commands registered");
 });
 
-function generateQueueEmbed(gamemode, tester) {
+// ================= QUEUE EMBED =================
 
-  const queue = queues.get(gamemode) || [];
+function queueEmbed(gamemode, tester) {
 
-  const queueText =
+  const queue = queues[gamemode] || [];
+
+  const queueList =
     queue.length > 0
       ? queue.map((id, i) =>
           `${i + 1}. <@${id}>`
         ).join("\n")
-      : "No players yet.";
+      : "No players in queue.";
 
   return new EmbedBuilder()
     .setColor("#00ff88")
     .setTitle(`⚔️ ${gamemode.toUpperCase()} Waiting List`)
     .setDescription(`
-Queue Opened
-
-👨‍⚖️ Tester: ${tester}
+Being in the waitlist simply means that you are waiting to be tested.
 
 ━━━━━━━━━━━━━━━━━━
 
-${queueText}
+👨‍⚖️ Tester:
+${tester}
+
+━━━━━━━━━━━━━━━━━━
+
+${queueList}
 
 ━━━━━━━━━━━━━━━━━━
 
 Players in Queue: ${queue.length}/20
-    `);
+    `)
+    .setImage("https://i.imgur.com/8Km9tLL.jpeg");
 }
+
+// ================= INTERACTIONS =================
 
 client.on("interactionCreate", async interaction => {
 
-  // ================= SLASH COMMANDS =================
+  // ================= SETUP =================
 
-  if (interaction.isChatInputCommand()) {
+  if (
+    interaction.isChatInputCommand() &&
+    interaction.commandName === "setup"
+  ) {
 
-    // ================= SETUP =================
+    const embed = new EmbedBuilder()
+      .setColor("#ff0033")
+      .setTitle("📜 Evaluation Testing Waitlist")
+      .setDescription(`
+Register your profile first.
 
-    if (interaction.commandName === "setup") {
-
-      const embed = new EmbedBuilder()
-        .setColor("#ff0033")
-        .setTitle("📜 Evaluation Testing Waitlist")
-        .setDescription(`
-Register profile first then select gamemode.
+Then select gamemode.
 
 • Username
 • Region
 • Premium / Cracked
 • Contact Email
-        `);
+      `);
 
-      const row1 = new ActionRowBuilder().addComponents(
+    const registerRow =
+      new ActionRowBuilder().addComponents(
+
         new ButtonBuilder()
           .setCustomId("register")
           .setLabel("Register / Update Profile")
           .setStyle(ButtonStyle.Success)
       );
 
-      const row2 = new ActionRowBuilder().addComponents(
+    const menuRow =
+      new ActionRowBuilder().addComponents(
+
         new StringSelectMenuBuilder()
-          .setCustomId("gamemode_select")
+          .setCustomId("gamemode")
           .setPlaceholder("Select gamemode")
           .addOptions([
             {
               label: "Netherite",
-              value: "netherite",
-              emoji: "⚔️"
+              value: "netherite"
             },
             {
               label: "Crystal",
-              value: "crystal",
-              emoji: "💎"
+              value: "crystal"
             },
             {
               label: "Potion",
-              value: "potion",
-              emoji: "🧪"
+              value: "potion"
             },
             {
               label: "SMP",
-              value: "smp",
-              emoji: "🌍"
+              value: "smp"
             }
           ])
       );
 
+    return interaction.reply({
+      embeds: [embed],
+      components: [registerRow, menuRow]
+    });
+  }
+
+  // ================= OPENQUEUE =================
+
+  if (
+    interaction.isChatInputCommand() &&
+    interaction.commandName === "openqueue"
+  ) {
+
+    if (
+      !interaction.member.roles.cache.has(
+        CO_OWNER_ROLE
+      )
+    ) {
+
       return interaction.reply({
-        embeds: [embed],
-        components: [row1, row2]
+        content: "❌ No permission",
+        ephemeral: true
       });
     }
 
-    // ================= OPENQUEUE =================
+    const gamemode =
+      interaction.options.getString("gamemode");
 
-    if (interaction.commandName === "openqueue") {
+    queues[gamemode] = [];
 
-      if (
-        !interaction.member.roles.cache.has(CO_OWNER_ROLE)
-      ) {
-        return interaction.reply({
-          content: "❌ No permission",
-          ephemeral: true
-        });
-      }
+    const embed =
+      queueEmbed(
+        gamemode,
+        interaction.user
+      );
 
-      const gamemode =
-        interaction.options.getString("gamemode");
+    const row =
+      new ActionRowBuilder().addComponents(
 
-      queues.set(gamemode, []);
-
-      const embed =
-        generateQueueEmbed(
-          gamemode,
-          interaction.user
-        );
-
-      const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId(`join_${gamemode}`)
           .setLabel("Join")
@@ -242,184 +287,168 @@ Register profile first then select gamemode.
           .setStyle(ButtonStyle.Danger)
       );
 
-      const msg = await interaction.channel.send({
-        content: "@here Queue is now open!",
-        embeds: [embed],
-        components: [row]
-      });
+    const msg = await interaction.channel.send({
+      content: "@here Queue is now open!",
+      embeds: [embed],
+      components: [row]
+    });
 
-      activeQueueMessages.set(gamemode, {
-        messageId: msg.id,
-        channelId: interaction.channel.id
-      });
+    queueMessages[gamemode] = {
+      messageId: msg.id,
+      channelId: interaction.channel.id
+    };
+
+    return interaction.reply({
+      content: "✅ Queue opened",
+      ephemeral: true
+    });
+  }
+
+  // ================= NEXT =================
+
+  if (
+    interaction.isChatInputCommand() &&
+    interaction.commandName === "next"
+  ) {
+
+    const gamemode =
+      interaction.options.getString("gamemode");
+
+    const queue = queues[gamemode];
+
+    if (!queue || queue.length === 0) {
 
       return interaction.reply({
-        content: "✅ Queue opened",
+        content: "❌ Queue empty",
         ephemeral: true
       });
     }
 
-    // ================= TEST =================
+    const removed = queue.shift();
 
-    if (interaction.commandName === "test") {
+    const nextPlayer =
+      queue.length > 0
+        ? `<@${queue[0]}>`
+        : "Nobody";
 
-      const gamemode =
-        interaction.options.getString("gamemode");
+    const data =
+      queueMessages[gamemode];
 
-      const queue = queues.get(gamemode);
+    if (data) {
 
-      if (!queue || queue.length === 0) {
-        return interaction.reply({
-          content: "❌ Queue empty",
-          ephemeral: true
-        });
-      }
+      const channel =
+        await client.channels.fetch(
+          data.channelId
+        );
 
-      const firstUserId = queue[0];
+      const msg =
+        await channel.messages.fetch(
+          data.messageId
+        );
 
-      const channel = await interaction.guild.channels.create({
+      await msg.edit({
+        embeds: [
+          queueEmbed(
+            gamemode,
+            interaction.user
+          )
+        ]
+      });
+    }
+
+    return interaction.reply({
+      content:
+`✅ Removed <@${removed}>
+
+🎯 Next Player:
+${nextPlayer}`
+    });
+  }
+
+  // ================= TEST =================
+
+  if (
+    interaction.isChatInputCommand() &&
+    interaction.commandName === "test"
+  ) {
+
+    const gamemode =
+      interaction.options.getString("gamemode");
+
+    const queue = queues[gamemode];
+
+    if (!queue || queue.length === 0) {
+
+      return interaction.reply({
+        content: "❌ Queue empty",
+        ephemeral: true
+      });
+    }
+
+    const firstUser = queue[0];
+
+    const channel =
+      await interaction.guild.channels.create({
         name: `test-${gamemode}`,
         type: ChannelType.GuildText
       });
 
-      await channel.send(
-        `🎯 <@${firstUserId}> your test started!`
-      );
+    await channel.send(
+      `🎯 <@${firstUser}> your test started!`
+    );
 
-      queue.shift();
+    return interaction.reply({
+      content:
+        `✅ Test started for <@${firstUser}>`,
+      ephemeral: true
+    });
+  }
 
-      const queueData =
-        activeQueueMessages.get(gamemode);
+  // ================= RESULT =================
 
-      if (queueData) {
+  if (
+    interaction.isChatInputCommand() &&
+    interaction.commandName === "result"
+  ) {
 
-        const queueChannel =
-          await client.channels.fetch(
-            queueData.channelId
-          );
+    const user =
+      interaction.options.getUser("user");
 
-        const queueMessage =
-          await queueChannel.messages.fetch(
-            queueData.messageId
-          );
+    const rank =
+      interaction.options.getString("rank");
 
-        const updatedEmbed =
-          generateQueueEmbed(
-            gamemode,
-            interaction.user
-          );
+    const gamemode =
+      interaction.options.getString("gamemode");
 
-        await queueMessage.edit({
-          embeds: [updatedEmbed]
-        });
-      }
+    const profile =
+      profiles[user.id];
 
-      return interaction.reply({
-        content: `✅ Test channel created for <@${firstUserId}>`,
-        ephemeral: true
-      });
-    }
-
-    // ================= NEXT =================
-
-    if (interaction.commandName === "next") {
-
-      const gamemode =
-        interaction.options.getString("gamemode");
-
-      const queue = queues.get(gamemode);
-
-      if (!queue || queue.length === 0) {
-        return interaction.reply({
-          content: "❌ Queue empty",
-          ephemeral: true
-        });
-      }
-
-      const removed = queue.shift();
-
-      let nextUser =
-        queue.length > 0
-          ? `<@${queue[0]}>`
-          : "Nobody";
-
-      const queueData =
-        activeQueueMessages.get(gamemode);
-
-      if (queueData) {
-
-        const queueChannel =
-          await client.channels.fetch(
-            queueData.channelId
-          );
-
-        const queueMessage =
-          await queueChannel.messages.fetch(
-            queueData.messageId
-          );
-
-        const updatedEmbed =
-          generateQueueEmbed(
-            gamemode,
-            interaction.user
-          );
-
-        await queueMessage.edit({
-          embeds: [updatedEmbed]
-        });
-      }
-
-      return interaction.reply({
-        content: `
-✅ Removed <@${removed}> from queue
-
-🎯 Next Player:
-${nextUser}
-        `
-      });
-    }
-
-    // ================= RESULT =================
-
-    if (interaction.commandName === "result") {
-
-      const user =
-        interaction.options.getUser("user");
-
-      const rank =
-        interaction.options.getString("rank");
-
-      const gamemode =
-        interaction.options.getString("gamemode");
-
-      const profile =
-        profiles.get(user.id);
-
-      const embed = new EmbedBuilder()
-        .setColor("#ffaa00")
-        .setTitle(`🏆 ${user.username}'s Tier Update`)
-        .setDescription(`
-Tester:
+    const embed = new EmbedBuilder()
+      .setColor("#ffaa00")
+      .setTitle(`🏆 ${user.username}'s Tier Update`)
+      .setThumbnail(
+        `https://mc-heads.net/avatar/${profile?.username || "Steve"}`
+      )
+      .setDescription(`
+👨‍⚖️ Tester:
 ${interaction.user}
 
-Minecraft Username:
+👤 Minecraft Username:
 ${profile?.username || "Unknown"}
 
-Game Mode:
+🌍 Region:
+${profile?.region || "Unknown"}
+
+🎮 Gamemode:
 ${gamemode}
 
-Rank Earned:
+🏆 Rank Earned:
 ${rank}
+      `);
 
-Region:
-${profile?.region || "Unknown"}
-        `)
-        .setThumbnail(user.displayAvatarURL());
-
-      return interaction.reply({
-        embeds: [embed]
-      });
-    }
+    return interaction.reply({
+      embeds: [embed]
+    });
   }
 
   // ================= REGISTER BUTTON =================
@@ -433,26 +462,30 @@ ${profile?.region || "Unknown"}
       .setCustomId("register_modal")
       .setTitle("Register Profile");
 
-    const username = new TextInputBuilder()
-      .setCustomId("mc_username")
-      .setLabel("Minecraft Username")
-      .setStyle(TextInputStyle.Short);
+    const username =
+      new TextInputBuilder()
+        .setCustomId("username")
+        .setLabel("Minecraft Username")
+        .setStyle(TextInputStyle.Short);
 
-    const region = new TextInputBuilder()
-      .setCustomId("region")
-      .setLabel("Region")
-      .setStyle(TextInputStyle.Short);
+    const region =
+      new TextInputBuilder()
+        .setCustomId("region")
+        .setLabel("Region")
+        .setStyle(TextInputStyle.Short);
 
-    const account = new TextInputBuilder()
-      .setCustomId("account")
-      .setLabel("Premium or Cracked")
-      .setStyle(TextInputStyle.Short);
+    const account =
+      new TextInputBuilder()
+        .setCustomId("account")
+        .setLabel("Premium or Cracked")
+        .setStyle(TextInputStyle.Short);
 
-    const email = new TextInputBuilder()
-      .setCustomId("email")
-      .setLabel("Contact Email")
-      .setStyle(TextInputStyle.Short)
-      .setRequired(false);
+    const email =
+      new TextInputBuilder()
+        .setCustomId("email")
+        .setLabel("Contact Email")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(false);
 
     modal.addComponents(
       new ActionRowBuilder().addComponents(username),
@@ -464,52 +497,63 @@ ${profile?.region || "Unknown"}
     return interaction.showModal(modal);
   }
 
-  // ================= REGISTER SAVE =================
+  // ================= SAVE PROFILE =================
 
   if (
     interaction.isModalSubmit() &&
     interaction.customId === "register_modal"
   ) {
 
-    profiles.set(interaction.user.id, {
+    profiles[interaction.user.id] = {
       username:
         interaction.fields.getTextInputValue(
-          "mc_username"
+          "username"
         ),
       region:
-        interaction.fields.getTextInputValue("region"),
+        interaction.fields.getTextInputValue(
+          "region"
+        ),
       account:
-        interaction.fields.getTextInputValue("account"),
+        interaction.fields.getTextInputValue(
+          "account"
+        ),
       email:
-        interaction.fields.getTextInputValue("email")
-    });
+        interaction.fields.getTextInputValue(
+          "email"
+        )
+    };
+
+    fs.writeFileSync(
+      "./profiles.json",
+      JSON.stringify(profiles, null, 2)
+    );
 
     return interaction.reply({
       content:
-        "✅ Profile Registered! Select gamemode now.",
+        "✅ Profile registered!",
       ephemeral: true
     });
   }
 
-  // ================= SELECT GAMEMODE =================
+  // ================= GAMEMODE =================
 
   if (
     interaction.isStringSelectMenu() &&
-    interaction.customId === "gamemode_select"
+    interaction.customId === "gamemode"
   ) {
 
-    if (!profiles.has(interaction.user.id)) {
+    if (!profiles[interaction.user.id]) {
+
       return interaction.reply({
-        content: "❌ Register first",
+        content:
+          "❌ Register profile first",
         ephemeral: true
       });
     }
 
-    const mode = interaction.values[0];
-
     return interaction.reply({
       content:
-        `✅ You selected ${mode} waitlist`,
+        `✅ Selected ${interaction.values[0]} waitlist`,
       ephemeral: true
     });
   }
@@ -524,59 +568,68 @@ ${profile?.region || "Unknown"}
     const gamemode =
       interaction.customId.split("_")[1];
 
-    const queue = queues.get(gamemode);
+    const queue =
+      queues[gamemode];
 
     if (!queue) {
+
       return interaction.reply({
-        content: "❌ Queue closed",
+        content:
+          "❌ Queue closed",
         ephemeral: true
       });
     }
 
     if (queue.length >= 20) {
+
       return interaction.reply({
-        content: "❌ Queue full",
+        content:
+          "❌ Queue full",
         ephemeral: true
       });
     }
 
-    if (queue.includes(interaction.user.id)) {
+    if (
+      queue.includes(interaction.user.id)
+    ) {
+
       return interaction.reply({
-        content: "❌ Already joined",
+        content:
+          "❌ Already joined",
         ephemeral: true
       });
     }
 
     queue.push(interaction.user.id);
 
-    const queueData =
-      activeQueueMessages.get(gamemode);
+    const data =
+      queueMessages[gamemode];
 
-    if (queueData) {
+    if (data) {
 
-      const queueChannel =
+      const channel =
         await client.channels.fetch(
-          queueData.channelId
+          data.channelId
         );
 
-      const queueMessage =
-        await queueChannel.messages.fetch(
-          queueData.messageId
+      const msg =
+        await channel.messages.fetch(
+          data.messageId
         );
 
-      const updatedEmbed =
-        generateQueueEmbed(
-          gamemode,
-          interaction.user
-        );
-
-      await queueMessage.edit({
-        embeds: [updatedEmbed]
+      await msg.edit({
+        embeds: [
+          queueEmbed(
+            gamemode,
+            interaction.user
+          )
+        ]
       });
     }
 
     return interaction.reply({
-      content: `✅ Joined queue.\n\nPosition: #${queue.length}`,
+      content:
+        `✅ Joined queue\nPosition: #${queue.length}`,
       ephemeral: true
     });
   }
@@ -591,44 +644,46 @@ ${profile?.region || "Unknown"}
     const gamemode =
       interaction.customId.split("_")[1];
 
-    let queue = queues.get(gamemode);
+    let queue =
+      queues[gamemode];
 
     if (!queue) return;
 
-    queue = queue.filter(
-      id => id !== interaction.user.id
-    );
+    queue =
+      queue.filter(
+        id => id !== interaction.user.id
+      );
 
-    queues.set(gamemode, queue);
+    queues[gamemode] = queue;
 
-    const queueData =
-      activeQueueMessages.get(gamemode);
+    const data =
+      queueMessages[gamemode];
 
-    if (queueData) {
+    if (data) {
 
-      const queueChannel =
+      const channel =
         await client.channels.fetch(
-          queueData.channelId
+          data.channelId
         );
 
-      const queueMessage =
-        await queueChannel.messages.fetch(
-          queueData.messageId
+      const msg =
+        await channel.messages.fetch(
+          data.messageId
         );
 
-      const updatedEmbed =
-        generateQueueEmbed(
-          gamemode,
-          interaction.user
-        );
-
-      await queueMessage.edit({
-        embeds: [updatedEmbed]
+      await msg.edit({
+        embeds: [
+          queueEmbed(
+            gamemode,
+            interaction.user
+          )
+        ]
       });
     }
 
     return interaction.reply({
-      content: "✅ Left queue",
+      content:
+        "✅ Left queue",
       ephemeral: true
     });
   }
