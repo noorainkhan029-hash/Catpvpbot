@@ -18,7 +18,7 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// ROLE IDs yahan paste karo
+// ROLE IDs
 const roles = {
   neth: '1330928638513778779',
   pot: '1330928697124982904',
@@ -26,7 +26,7 @@ const roles = {
   smp: '1330928789794062336'
 };
 
-// Slash Command
+// Slash Commands
 const commands = [
   new SlashCommandBuilder()
     .setName('tiertest')
@@ -58,7 +58,7 @@ client.once('ready', () => {
   console.log(`Logged in as ${client.user.tag}`);
 });
 
-// Interactions
+// Interaction Handler
 client.on('interactionCreate', async interaction => {
 
   // Slash Command
@@ -72,7 +72,7 @@ client.on('interactionCreate', async interaction => {
           `**Step 1: Register Your Profile**\n` +
           `Click the button below.\n\n` +
           `**Step 2: Select Gamemode**\n` +
-          `Choose a gamemode from dropdown menu.`
+          `Choose a gamemode from the dropdown menu.`
         )
         .setColor('Red');
 
@@ -127,7 +127,7 @@ client.on('interactionCreate', async interaction => {
     }
   }
 
-  // Dropdown Role System
+  // Dropdown Menu
   if (interaction.isStringSelectMenu()) {
 
     if (interaction.customId === 'gamemode_select') {
@@ -138,7 +138,7 @@ client.on('interactionCreate', async interaction => {
 
       if (!roleId) {
         return interaction.reply({
-          content: '❌ Role nahi mila',
+          content: '❌ Role not found.',
           ephemeral: true
         });
       }
@@ -147,17 +147,29 @@ client.on('interactionCreate', async interaction => {
 
       if (!role) {
         return interaction.reply({
-          content: '❌ Role exist nahi karta',
+          content: '❌ This role does not exist.',
           ephemeral: true
         });
       }
 
-      await interaction.member.roles.add(role);
+      try {
 
-      await interaction.reply({
-        content: `✅ Tumhe ${role.name} role mil gaya!`,
-        ephemeral: true
-      });
+        await interaction.member.roles.add(role);
+
+        await interaction.reply({
+          content: `✅ You received the ${role.name} role!`,
+          ephemeral: true
+        });
+
+      } catch (error) {
+
+        console.log(error);
+
+        await interaction.reply({
+          content: '❌ I do not have permission to give this role.',
+          ephemeral: true
+        });
+      }
     }
   }
 });
