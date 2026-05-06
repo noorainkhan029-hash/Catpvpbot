@@ -32,6 +32,7 @@ const gamemodes = {
 };
 
 const roleCache = {};
+const userData = {};
 
 // Slash Commands
 const commands = [
@@ -75,7 +76,7 @@ client.once('ready', async () => {
         r => r.name === roleName
       );
 
-      // Create Role
+      // Create Roles
       if (!role) {
 
         role = await guild.roles.create({
@@ -88,7 +89,7 @@ client.once('ready', async () => {
 
       roleCache[key] = role.id;
 
-      // Create Channel
+      // Create Channels
       let channel = guild.channels.cache.find(
         c => c.name === roleName
       );
@@ -128,18 +129,110 @@ client.on('interactionCreate', async interaction => {
         .setTitle('📜 Evaluation Testing Waitlist & Roles')
         .setDescription(
           `**Step 1:** Register Profile\n` +
-          `**Step 2:** Select up to 3 Gamemodes\n` +
-          `**Step 3:** Access Waitlist Channels`
+          `**Step 2:** Select Account Type\n` +
+          `**Step 3:** Select Gamemodes`
         )
         .setColor('Red');
 
-      // Button
       const button = new ButtonBuilder()
         .setCustomId('register')
         .setLabel('Register / Update Profile')
         .setStyle(ButtonStyle.Success);
 
-      // Multi Select Menu
+      const row = new ActionRowBuilder()
+        .addComponents(button);
+
+      await interaction.reply({
+        embeds: [embed],
+        components: [row]
+      });
+    }
+  }
+
+  // Register Button
+  if (interaction.isButton()) {
+
+    if (interaction.customId === 'register') {
+
+      const modal = new ModalBuilder()
+        .setCustomId('register_modal')
+        .setTitle('Register Profile');
+
+      const usernameInput = new TextInputBuilder()
+        .setCustomId('mc_username')
+        .setLabel('Minecraft Username')
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const regionInput = new TextInputBuilder()
+        .setCustomId('region')
+        .setLabel('Region (AS/AU, EU, NA)')
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const row1 = new ActionRowBuilder()
+        .addComponents(usernameInput);
+
+      const row2 = new ActionRowBuilder()
+        .addComponents(regionInput);
+
+      modal.addComponents(row1, row2);
+
+      await interaction.showModal(modal);
+    }
+  }
+
+  // Modal Submit
+  if (interaction.isModalSubmit()) {
+
+    // Register Modal
+    if (interaction.customId === 'register_modal') {
+
+      const username =
+        interaction.fields.getTextInputValue('mc_username');
+
+      const region =
+        interaction.fields.getTextInputValue('region');
+
+      userData[interaction.user.id] = {
+        username,
+        region
+      };
+
+      // Account Type Menu
+      const accountMenu = new StringSelectMenuBuilder()
+        .setCustomId('account_type')
+        .setPlaceholder('Select Account Type')
+        .addOptions([
+          {
+            label: 'Premium',
+            value: 'premium'
+          },
+          {
+            label: 'Cracked',
+            value: 'cracked'
+          }
+        ]);
+
+      const row = new ActionRowBuilder()
+        .addComponents(accountMenu);
+
+      await interaction.reply({
+        content: '💎 Select your account type',
+        components: [row],
+        ephemeral: true
+      });
+    }
+
+    // Premium Email Modal
+    if (interaction.customId === 'premium_email_modal') {
+
+      const email =
+        interaction.fields.getTextInputValue('email');
+
+      userData[interaction.user.id].email = email;
+
+      // Gamemode Menu
       const menu = new StringSelectMenuBuilder()
         .setCustomId('gamemode_select')
         .setPlaceholder('Select up to 3 gamemodes')
@@ -164,113 +257,142 @@ client.on('interactionCreate', async interaction => {
           }
         ]);
 
-      const row1 = new ActionRowBuilder()
-        .addComponents(button);
-
-      const row2 = new ActionRowBuilder()
+      const row = new ActionRowBuilder()
         .addComponents(menu);
 
       await interaction.reply({
-        embeds: [embed],
-        components: [row1, row2]
-      });
-    }
-  }
-
-  // Register Button
-  if (interaction.isButton()) {
-
-    if (interaction.customId === 'register') {
-
-      const modal = new ModalBuilder()
-        .setCustomId('register_modal')
-        .setTitle('Register Profile');
-
-      // Username
-      const usernameInput = new TextInputBuilder()
-        .setCustomId('mc_username')
-        .setLabel('Minecraft Username')
-        .setStyle(TextInputStyle.Short)
-        .setRequired(true);
-
-      // Region
-      const regionInput = new TextInputBuilder()
-        .setCustomId('region')
-        .setLabel('Region (AS/AU, EU, NA)')
-        .setStyle(TextInputStyle.Short)
-        .setRequired(true);
-
-      const row1 = new ActionRowBuilder()
-        .addComponents(usernameInput);
-
-      const row2 = new ActionRowBuilder()
-        .addComponents(regionInput);
-
-      modal.addComponents(row1, row2);
-
-      await interaction.showModal(modal);
-    }
-  }
-
-  // Modal Submit
-  if (interaction.isModalSubmit()) {
-
-    if (interaction.customId === 'register_modal') {
-
-      const username =
-        interaction.fields.getTextInputValue('mc_username');
-
-      const region =
-        interaction.fields.getTextInputValue('region');
-
-      await interaction.reply({
-        content:
-          `✅ Profile Registered!\n\n` +
-          `👤 Username: ${username}\n` +
-          `🌍 Region: ${region}`,
+        content: '🎮 Select your gamemodes',
+        components: [row],
         ephemeral: true
       });
     }
   }
 
-  // Multi Gamemode Selection
+  // Select Menus
   if (interaction.isStringSelectMenu()) {
 
-    if (interaction.customId === 'gamemode_select') {
+    // Account Type
+    if (interaction.customId === 'account_type') {
 
-      try {
+      const type = interaction.values[0];
 
-        for (const value of interaction.values) {
+      userData[interaction.user.id].accountType = type;
 
-          const roleId = roleCache[value];
+      // Premium
+      if (type === 'premium') {
 
-          if (!roleId) continue;
+        const modal = new ModalBuilder()
+          .setCustomId('premium_email_modal')
+          .setTitle('Premium Email');
 
-          const role =
-            interaction.guild.roles.cache.get(roleId);
+        const emailInput = new TextInputBuilder()
+          .setCustomId('email')
+          .setLabel('Contact Email')
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true);
 
-          if (!role) continue;
+        const row = new ActionRowBuilder()
+          .addComponents(emailInput);
 
-          await interaction.member.roles.add(role);
-        }
+        modal.addComponents(row);
+
+        await interaction.showModal(modal);
+      }
+
+      // Cracked
+      if (type === 'cracked') {
+
+        const menu = new StringSelectMenuBuilder()
+          .setCustomId('gamemode_select')
+          .setPlaceholder('Select up to 3 gamemodes')
+          .setMinValues(1)
+          .setMaxValues(3)
+          .addOptions([
+            {
+              label: 'Netherite',
+              value: 'neth'
+            },
+            {
+              label: 'Potion',
+              value: 'pot'
+            },
+            {
+              label: 'UHC',
+              value: 'uhc'
+            },
+            {
+              label: 'SMP',
+              value: 'smp'
+            }
+          ]);
+
+        const row = new ActionRowBuilder()
+          .addComponents(menu);
 
         await interaction.reply({
-          content:
-            `✅ Gamemode roles added successfully!\n` +
-            `🔓 Waitlist channels unlocked.`,
-          ephemeral: true
-        });
-
-      } catch (error) {
-
-        console.log(error);
-
-        await interaction.reply({
-          content:
-            '❌ I do not have permission to give roles.',
+          content: '🎮 Select your gamemodes',
+          components: [row],
           ephemeral: true
         });
       }
+    }
+
+    // Gamemode Select
+    if (interaction.customId === 'gamemode_select') {
+
+      // Remove OLD waitlist roles
+      for (const key in roleCache) {
+
+        const oldRole =
+          interaction.guild.roles.cache.get(roleCache[key]);
+
+        if (
+          oldRole &&
+          interaction.member.roles.cache.has(oldRole.id)
+        ) {
+
+          await interaction.member.roles.remove(oldRole);
+        }
+      }
+
+      const selectedModes = [];
+
+      // Add NEW selected roles
+      for (const value of interaction.values) {
+
+        const roleId = roleCache[value];
+
+        if (!roleId) continue;
+
+        const role =
+          interaction.guild.roles.cache.get(roleId);
+
+        if (!role) continue;
+
+        await interaction.member.roles.add(role);
+
+        selectedModes.push(role.name);
+      }
+
+      const data = userData[interaction.user.id];
+
+      let finalMessage =
+        `✅ Registration Complete!\n\n` +
+        `👤 Username: ${data.username}\n` +
+        `🌍 Region: ${data.region}\n` +
+        `💎 Account Type: ${data.accountType}\n`;
+
+      if (data.email) {
+        finalMessage += `📧 Email: ${data.email}\n`;
+      }
+
+      finalMessage +=
+        `\n🎮 Selected Waitlists:\n• ${selectedModes.join('\n• ')}`;
+
+      await interaction.reply({
+        content: finalMessage,
+        ephemeral: true
+      });
     }
   }
 });
