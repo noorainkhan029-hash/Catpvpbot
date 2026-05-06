@@ -1,51 +1,129 @@
 const {
-  Client,
-  GatewayIntentBits,
-  SlashCommandBuilder,
-  REST,
-  Routes
+  Client,
+  GatewayIntentBits,
+  SlashCommandBuilder,
+  REST,
+  Routes,
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  StringSelectMenuBuilder
 } = require('discord.js');
 
 const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8";
-const CLIENT_ID = "1501211350464991363";
+const CLIENT_ID = "150121135046";
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [GatewayIntentBits.Guilds]
 });
 
 const commands = [
-  new SlashCommandBuilder()
-    .setName('tiertest')
-    .setDescription('Start a Minecraft tier test')
+  new SlashCommandBuilder()
+    .setName('tiertest')
+    .setDescription('Open tier test panel')
 ].map(command => command.toJSON());
 
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
 (async () => {
-  try {
-    console.log('Registering slash commands...');
+  try {
+    console.log('Registering slash commands...');
 
-    await rest.put(
-      Routes.applicationCommands(CLIENT_ID),
-      { body: commands }
-    );
+    await rest.put(
+      Routes.applicationCommands(CLIENT_ID),
+      { body: commands }
+    );
 
-    console.log('Slash commands registered!');
-  } catch (error) {
-    console.error(error);
-  }
+    console.log('Slash commands registered!');
+  } catch (error) {
+    console.error(error);
+  }
 })();
 
 client.once('ready', () => {
-  console.log(`Logged in as ${client.user.tag}`);
+  console.log(`Logged in as ${client.user.tag}`);
 });
 
 client.on('interactionCreate', async interaction => {
-  if (!interaction.isChatInputCommand()) return;
 
-  if (interaction.commandName === 'tiertest') {
-    await interaction.reply('🔥 Tier test started!');
-  }
+  // Slash Command
+  if (interaction.isChatInputCommand()) {
+
+    if (interaction.commandName === 'tiertest') {
+
+      const embed = new EmbedBuilder()
+        .setTitle('📜 Evaluation Testing Waitlist & Roles')
+        .setDescription(
+          `**Step 1: Register Your Profile**\n` +
+          `Click the button below.\n\n` +
+          `**Step 2: Select Gamemode**\n` +
+          `Choose a gamemode from dropdown menu.`
+        )
+        .setColor('Red');
+
+      const button = new ButtonBuilder()
+        .setCustomId('register')
+        .setLabel('Register / Update Profile')
+        .setStyle(ButtonStyle.Success);
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId('gamemode_select')
+        .setPlaceholder('Select a gamemode')
+        .addOptions([
+          {
+            label: 'Netherite',
+            value: 'neth'
+          },
+          {
+            label: 'Potion',
+            value: 'pot'
+          },
+          {
+            label: 'UHC',
+            value: 'uhc'
+          },
+          {
+            label: 'SMP',
+            value: 'smp'
+          }
+        ]);
+
+      const row1 = new ActionRowBuilder().addComponents(button);
+      const row2 = new ActionRowBuilder().addComponents(menu);
+
+      await interaction.reply({
+        embeds: [embed],
+        components: [row1, row2]
+      });
+    }
+  }
+
+  // Button
+  if (interaction.isButton()) {
+
+    if (interaction.customId === 'register') {
+
+      await interaction.reply({
+        content: '✅ Profile registration system coming next!',
+        ephemeral: true
+      });
+    }
+  }
+
+  // Dropdown
+  if (interaction.isStringSelectMenu()) {
+
+    if (interaction.customId === 'gamemode_select') {
+
+      const value = interaction.values[0];
+
+      await interaction.reply({
+        content: `🔥 You selected: ${value}`,
+        ephemeral: true
+      });
+    }
+  }
 });
 
 client.login(TOKEN);
