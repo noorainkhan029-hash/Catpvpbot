@@ -11,13 +11,22 @@ const {
   StringSelectMenuBuilder
 } = require('discord.js');
 
-const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8";
-const CLIENT_ID = "150121135046";
+const TOKEN = 'MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8';
+const CLIENT_ID = '150121135046';
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
+// ROLE IDs yahan paste karo
+const roles = {
+  neth: '1330928638513778779',
+  pot: '1330928697124982904',
+  uhc: '1330928772689428510',
+  smp: '1330928789794062336'
+};
+
+// Slash Command
 const commands = [
   new SlashCommandBuilder()
     .setName('tiertest')
@@ -26,8 +35,10 @@ const commands = [
 
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
+// Register Slash Commands
 (async () => {
   try {
+
     console.log('Registering slash commands...');
 
     await rest.put(
@@ -36,15 +47,18 @@ const rest = new REST({ version: '10' }).setToken(TOKEN);
     );
 
     console.log('Slash commands registered!');
+
   } catch (error) {
     console.error(error);
   }
 })();
 
+// Bot Ready
 client.once('ready', () => {
   console.log(`Logged in as ${client.user.tag}`);
 });
 
+// Interactions
 client.on('interactionCreate', async interaction => {
 
   // Slash Command
@@ -62,11 +76,13 @@ client.on('interactionCreate', async interaction => {
         )
         .setColor('Red');
 
+      // Register Button
       const button = new ButtonBuilder()
         .setCustomId('register')
         .setLabel('Register / Update Profile')
         .setStyle(ButtonStyle.Success);
 
+      // Dropdown Menu
       const menu = new StringSelectMenuBuilder()
         .setCustomId('gamemode_select')
         .setPlaceholder('Select a gamemode')
@@ -99,31 +115,52 @@ client.on('interactionCreate', async interaction => {
     }
   }
 
-  // Button
+  // Register Button
   if (interaction.isButton()) {
 
     if (interaction.customId === 'register') {
 
       await interaction.reply({
-        content: '✅ Profile registration system coming next!',
+        content: '✅ Registration system coming soon!',
         ephemeral: true
       });
     }
   }
 
-  // Dropdown
+  // Dropdown Role System
   if (interaction.isStringSelectMenu()) {
 
     if (interaction.customId === 'gamemode_select') {
 
       const value = interaction.values[0];
 
+      const roleId = roles[value];
+
+      if (!roleId) {
+        return interaction.reply({
+          content: '❌ Role nahi mila',
+          ephemeral: true
+        });
+      }
+
+      const role = interaction.guild.roles.cache.get(roleId);
+
+      if (!role) {
+        return interaction.reply({
+          content: '❌ Role exist nahi karta',
+          ephemeral: true
+        });
+      }
+
+      await interaction.member.roles.add(role);
+
       await interaction.reply({
-        content: `🔥 You selected: ${value}`,
+        content: `✅ Tumhe ${role.name} role mil gaya!`,
         ephemeral: true
       });
     }
   }
 });
 
+// Login
 client.login(TOKEN);
