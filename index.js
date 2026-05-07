@@ -5,844 +5,444 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  SlashCommandBuilder,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  PermissionsBitField,
+  ChannelType,
+  Events,
   REST,
   Routes,
-  ChannelType,
-  PermissionFlagsBits
+  SlashCommandBuilder
 } = require("discord.js");
 
-const fs = require("fs");
+console.log("Starting bot...");
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.GuildMembers
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages
   ]
 });
 
-// ================= CONFIG =================
-
-const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gg5qnj.JG47HzokQQt-uMhlzJ7Di67OkfdpbK_3JIzRO8";
-const CLIENT_ID = "1501211350464991363";
-
-const OWNER_ROLE = "1497316690470371381";
-const CO_OWNER_ROLE = "1498188043016999012";
-const TESTER_ROLE = "1501510241928609863";
-
-// ================= FILES =================
-
-if (!fs.existsSync("profiles.json")) {
-  fs.writeFileSync("profiles.json", JSON.stringify({}));
-}
-
-if (!fs.existsSync("cooldowns.json")) {
-  fs.writeFileSync("cooldowns.json", JSON.stringify({}));
-}
-
-if (!fs.existsSync("testerstats.json")) {
-  fs.writeFileSync("testerstats.json", JSON.stringify({}));
-}
-
-const profiles = JSON.parse(fs.readFileSync("profiles.json"));
-const cooldowns = JSON.parse(fs.readFileSync("cooldowns.json"));
-const testerStats = JSON.parse(fs.readFileSync("testerstats.json"));
-
-function saveProfiles() {
-  fs.writeFileSync(
-    "profiles.json",
-    JSON.stringify(profiles, null, 2)
-  );
-}
-
-function saveCooldowns() {
-  fs.writeFileSync(
-    "cooldowns.json",
-    JSON.stringify(cooldowns, null, 2)
-  );
-}
-
-function saveTesterStats() {
-  fs.writeFileSync(
-    "testerstats.json",
-    JSON.stringify(testerStats, null, 2)
-  );
-}
-
-// ================= DATA =================
-
-const queues = {};
-const queueMessages = {};
-
-// ================= FUNCTIONS =================
-
-function hasTesterPerms(member) {
-  return (
-    member.roles.cache.has(OWNER_ROLE) ||
-    member.roles.cache.has(CO_OWNER_ROLE) ||
-    member.roles.cache.has(TESTER_ROLE)
-  );
-}
-
-function isOwnerOrCo(member) {
-  return (
-    member.roles.cache.has(OWNER_ROLE) ||
-    member.roles.cache.has(CO_OWNER_ROLE)
-  );
-}
-
-function createQueueEmbed(gamemode, testerId) {
-
-  const queue = queues[gamemode] || [];
-
-  let queueText = "No players in queue.";
-
-  if (queue.length > 0) {
-    queueText = queue
-      .map((id, i) => `${i + 1}. <@${id}>`)
-      .join("\n");
-  }
-
-  return new EmbedBuilder()
-    .setColor("#00ff99")
-    .setTitle(`⚔️ ${gamemode.toUpperCase()} Waiting List`)
-    .setDescription(`
-Being in the waitlist simply means that you are waiting to be tested.
-
-━━━━━━━━━━━━━━━━━━
-
-🧑‍⚖️ Tester:
-<@${testerId}>
-
-━━━━━━━━━━━━━━━━━━
-
-${queueText}
-
-━━━━━━━━━━━━━━━━━━
-
-🎮 Active Testers
-1. <@${testerId}>
-
-🌍 Region: AS/AU
-⏰ Last Refresh: ${new Date().toLocaleTimeString()}
-`);
-}
-
-// ================= READY =================
-
-client.once("ready", async () => {
-
-  console.log(`${client.user.tag} online`);
-
-  const commands = [
-
-    // ================= OPENQUEUE =================
-
-    new SlashCommandBuilder()
-      .setName("openqueue")
-      .setDescription("Open queue")
-      .addStringOption(option =>
-        option
-          .setName("gamemode")
-          .setDescription("Gamemode")
-          .setRequired(true)
-          .addChoices(
-            { name: "Netherite", value: "netherite" },
-            { name: "Crystal", value: "crystal" },
-            { name: "Potion", value: "potion" },
-            { name: "SMP", value: "smp" }
-          )
-      ),
-
-    // ================= CLOSEQUEUE =================
-
-    new SlashCommandBuilder()
-      .setName("closequeue")
-      .setDescription("Close queue")
-      .addStringOption(option =>
-        option
-          .setName("gamemode")
-          .setDescription("Gamemode")
-          .setRequired(true)
-          .addChoices(
-            { name: "Netherite", value: "netherite" },
-            { name: "Crystal", value: "crystal" },
-            { name: "Potion", value: "potion" },
-            { name: "SMP", value: "smp" }
-          )
-      ),
-
-    // ================= NEXT =================
-
-    new SlashCommandBuilder()
-      .setName("next")
-      .setDescription("Move next player")
-      .addStringOption(option =>
-        option
-          .setName("gamemode")
-          .setDescription("Gamemode")
-          .setRequired(true)
-          .addChoices(
-            { name: "Netherite", value: "netherite" },
-            { name: "Crystal", value: "crystal" },
-            { name: "Potion", value: "potion" },
-            { name: "SMP", value: "smp" }
-          )
-      ),
-
-    // ================= TEST =================
-
-    new SlashCommandBuilder()
-      .setName("test")
-      .setDescription("Create test channel")
-      .addUserOption(option =>
-        option
-          .setName("user")
-          .setDescription("User")
-          .setRequired(true)
-      ),
-
-    // ================= CLOSECHANNEL =================
-
-    new SlashCommandBuilder()
-      .setName("closechannel")
-      .setDescription("Delete test channel"),
-
-    // ================= RESULT =================
-
-    new SlashCommandBuilder()
-      .setName("result")
-      .setDescription("Send result")
-      .addUserOption(option =>
-        option.setName("user").setDescription("User").setRequired(true)
-      )
-      .addStringOption(option =>
-        option.setName("rank").setDescription("Rank").setRequired(true)
-      )
-      .addStringOption(option =>
-        option
-          .setName("previous")
-          .setDescription("Previous Rank")
-          .setRequired(true)
-      )
-      .addStringOption(option =>
-        option
-          .setName("gamemode")
-          .setDescription("Gamemode")
-          .setRequired(true)
-      ),
-
-    // ================= TESTERSTATICS =================
-
-    new SlashCommandBuilder()
-      .setName("testerstatics")
-      .setDescription("Tester statistics")
-      .addUserOption(option =>
-        option
-          .setName("tester")
-          .setDescription("Tester")
-          .setRequired(true)
-      ),
-
-    // ================= IP PREMIUM =================
-
-    new SlashCommandBuilder()
-      .setName("ippremium")
-      .setDescription("Premium server IPs"),
-
-    // ================= IP CRACKED =================
-
-    new SlashCommandBuilder()
-      .setName("ipcracked")
-      .setDescription("Cracked server IPs")
-
-  ].map(cmd => cmd.toJSON());
-
-  const rest = new REST({ version: "10" }).setToken(TOKEN);
-
-  await rest.put(
-    Routes.applicationCommands(CLIENT_ID),
-    { body: commands }
-  );
-
-  console.log("Commands registered");
-
-});
-
-// ================= INTERACTIONS =================
-
-client.on("interactionCreate", async interaction => {
-
-  // ================= OPENQUEUE =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "openqueue"
-  ) {
-
-    if (!hasTesterPerms(interaction.member)) {
-      return interaction.reply({
-        content: "❌ No permission",
-        ephemeral: true
-      });
-    }
-
-    const gamemode =
-      interaction.options.getString("gamemode");
-
-    if (!queues[gamemode]) {
-      queues[gamemode] = [];
-    }
-
-    // delete old queue
-
-    if (queueMessages[gamemode]) {
-
-      try {
-
-        const oldMsg =
-          await interaction.channel.messages.fetch(
-            queueMessages[gamemode]
-          );
-
-        await oldMsg.delete();
-
-      } catch {}
-
-    }
-
-    const embed =
-      createQueueEmbed(
-        gamemode,
-        interaction.user.id
-      );
-
-    const row = new ActionRowBuilder()
-      .addComponents(
-
-        new ButtonBuilder()
-          .setCustomId(`join_${gamemode}`)
-          .setLabel("Join")
-          .setStyle(ButtonStyle.Success),
-
-        new ButtonBuilder()
-          .setCustomId(`leave_${gamemode}`)
-          .setLabel("Leave")
-          .setStyle(ButtonStyle.Danger)
-
-      );
-
-    const msg =
-      await interaction.channel.send({
-
-        content: "@here Queue is now open!",
-
-        embeds: [embed],
-
-        components: [row]
-
-      });
-
-    queueMessages[gamemode] = msg.id;
-
-    await interaction.reply({
-      content: "✅ Queue opened",
-      ephemeral: true
-    });
-
-  }
-
-  // ================= CLOSEQUEUE =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "closequeue"
-  ) {
-
-    if (!hasTesterPerms(interaction.member)) {
-      return interaction.reply({
-        content: "❌ No permission",
-        ephemeral: true
-      });
-    }
-
-    const gamemode =
-      interaction.options.getString("gamemode");
-
-    if (queueMessages[gamemode]) {
-
-      try {
-
-        const msg =
-          await interaction.channel.messages.fetch(
-            queueMessages[gamemode]
-          );
-
-        await msg.delete();
-
-      } catch {}
-
-    }
-
-    delete queues[gamemode];
-
-    await interaction.reply({
-      content: `❌ ${gamemode} queue closed`,
-      ephemeral: true
-    });
-
-  }
-
-  // ================= JOIN =================
-
-  if (
-    interaction.isButton() &&
-    interaction.customId.startsWith("join_")
-  ) {
-
-    const gamemode =
-      interaction.customId.split("_")[1];
-
-    if (!queues[gamemode]) {
-      return interaction.reply({
-        content: "❌ Queue closed",
-        ephemeral: true
-      });
-    }
-
-    const queue = queues[gamemode];
-
-    if (queue.includes(interaction.user.id)) {
-      return interaction.reply({
-        content: "❌ Already in queue",
-        ephemeral: true
-      });
-    }
-
-    // cooldown check
-
-    if (cooldowns[interaction.user.id]) {
-
-      const expire =
-        cooldowns[interaction.user.id];
-
-      if (Date.now() < expire) {
-
-        return interaction.reply({
-          content:
-            "❌ You are on 2 day cooldown.",
-          ephemeral: true
-        });
-
-      }
-
-    }
-
-    if (queue.length >= 40) {
-      return interaction.reply({
-        content: "❌ Queue full",
-        ephemeral: true
-      });
-    }
-
-    queue.push(interaction.user.id);
-
-    const embed =
-      createQueueEmbed(
-        gamemode,
-        interaction.user.id
-      );
-
-    await interaction.update({
-      embeds: [embed],
-      components: interaction.message.components
-    });
-
-  }
-
-  // ================= LEAVE =================
-
-  if (
-    interaction.isButton() &&
-    interaction.customId.startsWith("leave_")
-  ) {
-
-    const gamemode =
-      interaction.customId.split("_")[1];
-
-    if (!queues[gamemode]) {
-      return interaction.reply({
-        content: "❌ Queue closed",
-        ephemeral: true
-      });
-    }
-
-    queues[gamemode] =
-      queues[gamemode].filter(
-        id => id !== interaction.user.id
-      );
-
-    const embed =
-      createQueueEmbed(
-        gamemode,
-        interaction.user.id
-      );
-
-    await interaction.update({
-      embeds: [embed],
-      components: interaction.message.components
-    });
-
-  }
-
-  // ================= NEXT =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "next"
-  ) {
-
-    if (!hasTesterPerms(interaction.member)) {
-      return interaction.reply({
-        content: "❌ No permission",
-        ephemeral: true
-      });
-    }
-
-    const gamemode =
-      interaction.options.getString("gamemode");
-
-    const queue =
-      queues[gamemode] || [];
-
-    if (queue.length === 0) {
-      return interaction.reply({
-        content: "❌ Queue empty",
-        ephemeral: true
-      });
-    }
-
-    const userId = queue.shift();
-
-    await interaction.channel.send(
-      `📢 <@${userId}> your test is ready.`
+/* ================= CONFIG ================= */
+
+const TOKEN = "MTUwMTUyNzIwOTA2MjQzMjg3Mg.GXH71_.ymlsntdCY6ZSJfxKkLgqx3bfPaI6hH_NNjfQkc";
+const CLIENT_ID = "1501527209062432872";
+
+const MEMBER_ROLE_ID = "1488081210818433136";
+const VERIFIED_ROLE_ID = "1501547238630097066";
+const CO_OWNER_ROLE_ID = "1501477624310923335";
+
+const STAFF_ALERT_CHANNEL_ID = "1501588928803635216";
+const INFO_CHANNEL_ID = "1501825910091808868";
+
+/* ================= COMMANDS ================= */
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName("setup")
+    .setDescription("Open verification form"),
+
+  new SlashCommandBuilder()
+    .setName("status")
+    .setDescription("Check verification status"),
+
+  new SlashCommandBuilder()
+    .setName("sendverify")
+    .setDescription("Send verification embed")
+    .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator),
+
+  new SlashCommandBuilder()
+    .setName("sendinfo")
+    .setDescription("Send server info embed")
+    .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
+].map(cmd => cmd.toJSON());
+
+const rest = new REST({ version: "10" }).setToken(TOKEN);
+
+(async () => {
+  try {
+    await rest.put(
+      Routes.applicationCommands(CLIENT_ID),
+      { body: commands }
     );
 
-    await interaction.reply({
-      content: "✅ Next player selected",
-      ephemeral: true
-    });
-
+    console.log("Slash commands loaded.");
+  } catch (err) {
+    console.log(err);
   }
+})();
 
-  // ================= TEST =================
+/* ================= READY ================= */
 
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "test"
-  ) {
+client.once(Events.ClientReady, async () => {
+  console.log(`${client.user.tag} is online.`);
+});
 
-    if (!hasTesterPerms(interaction.member)) {
-      return interaction.reply({
-        content: "❌ No permission",
-        ephemeral: true
-      });
-    }
+/* ================= INTERACTIONS ================= */
 
-    const user =
-      interaction.options.getUser("user");
+client.on(Events.InteractionCreate, async interaction => {
 
-    const existing =
-      interaction.guild.channels.cache.find(
-        c =>
-          c.name ===
-          `test-${user.username.toLowerCase()}`
+  /* ================= /SENDVERIFY ================= */
+
+  if (interaction.isChatInputCommand()) {
+
+    if (interaction.commandName === "sendverify") {
+
+      const embed = new EmbedBuilder()
+        .setColor("#2ecc71")
+        .setTitle("✅ Welcome to CatPvP Official Server!")
+        .setDescription(
+`To get verified, click the button below and submit your Minecraft Java information.`
+        );
+
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId("start_verify")
+          .setLabel("Start Your Adventure")
+          .setStyle(ButtonStyle.Success)
       );
 
-    if (existing) {
+      await interaction.channel.send({
+        embeds: [embed],
+        components: [row]
+      });
+
       return interaction.reply({
-        content:
-          "❌ Test channel already exists",
+        content: "✅ Verification panel sent.",
         ephemeral: true
       });
     }
 
-    const channel =
-      await interaction.guild.channels.create({
+    /* ================= /SENDINFO ================= */
 
-        name: `test-${user.username}`,
+    if (interaction.commandName === "sendinfo") {
 
+      const embed1 = new EmbedBuilder()
+        .setColor("#f5c6ff")
+        .setTitle("💡 Server Information")
+        .setDescription(
+`**Server IP:**  
+🇳🇱 eu.catpvp.xyz - Amsterdam, Netherlands  
+🇺🇸 east.catpvp.xyz - Ashburn, USA  
+🇺🇸 west.catpvp.xyz - San Jose, USA  
+🇸🇬 as.catpvp.xyz - Singapore  
+🇦🇺 au.catpvp.xyz - Sydney  
+🇦🇪 me.catpvp.xyz - Dubai  
+🇨🇱 sa.catpvp.xyz - Santiago  
+
+**Store:**  
+https://store.catpvp.xyz/
+
+**Media Rank Requirements:**  
+• 5,000 views on server videos  
+• 2,000 subscribers  
+• Active channel required  
+• Staff approval required
+
+**Famous Rank Requirements:**  
+• 10,000 subscribers  
+• Known in PvP community  
+• Staff approval required`
+        );
+
+      const embed2 = new EmbedBuilder()
+        .setColor("#f5c6ff")
+        .setTitle("🌍 Alternative Routing")
+        .setDescription(
+`You may use these IPs if you're experiencing routing issues:
+
+🇳🇱 eu2.catpvp.xyz  
+🇩🇪 eu3.catpvp.xyz  
+🇺🇸 na2.catpvp.xyz  
+🇺🇸 naw2.catpvp.xyz  
+🇸🇬 as-ovh.catpvp.xyz  
+🇸🇬 as-cf.catpvp.net  
+🇦🇪 me2.catpvp.xyz  
+🇦🇺 au2.catpvp.xyz`
+        );
+
+      await interaction.channel.send({
+        embeds: [embed1, embed2]
+      });
+
+      return interaction.reply({
+        content: "✅ Info embed sent.",
+        ephemeral: true
+      });
+    }
+
+    /* ================= /SETUP ================= */
+
+    if (interaction.commandName === "setup") {
+
+      const member = interaction.member;
+
+      if (!member.roles.cache.has(MEMBER_ROLE_ID)) {
+        return interaction.reply({
+          content: "❌ You need Member role.",
+          ephemeral: true
+        });
+      }
+
+      if (member.roles.cache.has(VERIFIED_ROLE_ID)) {
+        return interaction.reply({
+          content: "✅ You are already verified.",
+          ephemeral: true
+        });
+      }
+
+      const modal = new ModalBuilder()
+        .setCustomId("verify_modal")
+        .setTitle("Minecraft Verification");
+
+      const username = new TextInputBuilder()
+        .setCustomId("username")
+        .setLabel("Minecraft Java Username")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const email = new TextInputBuilder()
+        .setCustomId("email")
+        .setLabel("Minecraft Java Email")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const region = new TextInputBuilder()
+        .setCustomId("region")
+        .setLabel("Region")
+        .setPlaceholder("EU / NA / AS / AU")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const screenshot = new TextInputBuilder()
+        .setCustomId("screenshot")
+        .setLabel("Screenshot Link")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(false);
+
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(username),
+        new ActionRowBuilder().addComponents(email),
+        new ActionRowBuilder().addComponents(region),
+        new ActionRowBuilder().addComponents(screenshot)
+      );
+
+      return interaction.showModal(modal);
+    }
+
+    /* ================= /STATUS ================= */
+
+    if (interaction.commandName === "status") {
+
+      return interaction.reply({
+        content:
+`📌 You have to restart your phone.
+
+✅ After getting verified role, leave this Discord server and join this Minecraft server:
+
+🌍 play.catpvp.events`,
+        ephemeral: true
+      });
+    }
+  }
+
+  /* ================= BUTTON ================= */
+
+  if (interaction.isButton()) {
+
+    if (interaction.customId === "start_verify") {
+
+      const member = interaction.member;
+
+      if (!member.roles.cache.has(MEMBER_ROLE_ID)) {
+        return interaction.reply({
+          content: "❌ You need Member role.",
+          ephemeral: true
+        });
+      }
+
+      const modal = new ModalBuilder()
+        .setCustomId("verify_modal")
+        .setTitle("Minecraft Verification");
+
+      const username = new TextInputBuilder()
+        .setCustomId("username")
+        .setLabel("Minecraft Java Username")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const email = new TextInputBuilder()
+        .setCustomId("email")
+        .setLabel("Minecraft Java Email")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const region = new TextInputBuilder()
+        .setCustomId("region")
+        .setLabel("Region")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
+      const screenshot = new TextInputBuilder()
+        .setCustomId("screenshot")
+        .setLabel("Screenshot Link")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(false);
+
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(username),
+        new ActionRowBuilder().addComponents(email),
+        new ActionRowBuilder().addComponents(region),
+        new ActionRowBuilder().addComponents(screenshot)
+      );
+
+      return interaction.showModal(modal);
+    }
+
+    /* ================= APPROVE ================= */
+
+    if (interaction.customId.startsWith("approve_")) {
+
+      const userId = interaction.customId.split("_")[1];
+
+      const guildMember = await interaction.guild.members.fetch(userId);
+
+      await guildMember.roles.add(VERIFIED_ROLE_ID);
+
+      await interaction.reply({
+        content:
+`✅ Application approved for <@${userId}>
+
+📌 After getting verified role, leave this Discord server and join this Minecraft server:
+
+🌍 play.catpvp.events`
+      });
+
+      setTimeout(async () => {
+        try {
+          await interaction.channel.delete();
+        } catch {}
+      }, 5000);
+    }
+
+    /* ================= DENY ================= */
+
+    if (interaction.customId.startsWith("deny_")) {
+
+      const userId = interaction.customId.split("_")[1];
+
+      await interaction.reply({
+        content: `❌ Application denied for <@${userId}>`
+      });
+
+      setTimeout(async () => {
+        try {
+          await interaction.channel.delete();
+        } catch {}
+      }, 5000);
+    }
+  }
+
+  /* ================= MODAL ================= */
+
+  if (interaction.isModalSubmit()) {
+
+    if (interaction.customId === "verify_modal") {
+
+      const username = interaction.fields.getTextInputValue("username");
+      const email = interaction.fields.getTextInputValue("email");
+      const region = interaction.fields.getTextInputValue("region");
+      const screenshot =
+        interaction.fields.getTextInputValue("screenshot") || "No screenshot";
+
+      const channel = await interaction.guild.channels.create({
+        name: `verify-${interaction.user.username}`,
         type: ChannelType.GuildText,
-
         permissionOverwrites: [
-
           {
             id: interaction.guild.id,
-            deny: [PermissionFlagsBits.ViewChannel]
+            deny: [PermissionsBitField.Flags.ViewChannel]
           },
-
-          {
-            id: user.id,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages
-            ]
-          },
-
           {
             id: interaction.user.id,
             allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages
+              PermissionsBitField.Flags.ViewChannel,
+              PermissionsBitField.Flags.SendMessages
+            ]
+          },
+          {
+            id: CO_OWNER_ROLE_ID,
+            allow: [
+              PermissionsBitField.Flags.ViewChannel,
+              PermissionsBitField.Flags.SendMessages
             ]
           }
-
         ]
-
       });
 
-    await channel.send(
-      `🧪 Welcome <@${user.id}>\nTester: <@${interaction.user.id}>`
-    );
-
-    await interaction.reply({
-      content: `✅ Created ${channel}`,
-      ephemeral: true
-    });
-
-  }
-
-  // ================= CLOSECHANNEL =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "closechannel"
-  ) {
-
-    if (!hasTesterPerms(interaction.member)) {
-      return interaction.reply({
-        content: "❌ No permission",
-        ephemeral: true
-      });
-    }
-
-    await interaction.reply({
-      content: "🗑️ Channel deleting...",
-      ephemeral: true
-    });
-
-    setTimeout(() => {
-      interaction.channel.delete();
-    }, 2000);
-
-  }
-
-  // ================= RESULT =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "result"
-  ) {
-
-    if (!hasTesterPerms(interaction.member)) {
-      return interaction.reply({
-        content: "❌ No permission",
-        ephemeral: true
-      });
-    }
-
-    const user =
-      interaction.options.getUser("user");
-
-    const rank =
-      interaction.options.getString("rank");
-
-    const previous =
-      interaction.options.getString("previous");
-
-    const gamemode =
-      interaction.options.getString("gamemode");
-
-    const profile =
-      profiles[user.id];
-
-    const username =
-      profile?.username || "Unknown";
-
-    const region =
-      profile?.region || "Unknown";
-
-    const embed = new EmbedBuilder()
-      .setColor("#ffaa00")
-      .setTitle(
-        `🏆 ${user.username}'s Tier Update`
-      )
-      .setDescription(`
-Tester:
+      const embed = new EmbedBuilder()
+        .setColor("#00ff88")
+        .setTitle("📋 Minecraft Verification Request")
+        .setDescription(
+`👤 **Discord User**  
 <@${interaction.user.id}>
 
-Minecraft Username:
+🎮 **Minecraft Java Username**  
 ${username}
 
-Game Mode:
-${gamemode}
+📧 **Minecraft Java Email**  
+${email}
 
-Previous Rank:
-${previous}
-
-Rank Earned:
-${rank}
-
-Region:
+🌍 **Region**  
 ${region}
-`);
 
-    await interaction.channel.send({
-      embeds: [embed]
-    });
+🖼️ **Screenshot**  
+${screenshot}
 
-    // tester stats
+User ID: ${interaction.user.id}`
+        );
 
-    if (!testerStats[interaction.user.id]) {
-      testerStats[interaction.user.id] = 0;
-    }
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`approve_${interaction.user.id}`)
+          .setLabel("Approve")
+          .setStyle(ButtonStyle.Success),
 
-    testerStats[interaction.user.id]++;
+        new ButtonBuilder()
+          .setCustomId(`deny_${interaction.user.id}`)
+          .setLabel("Deny")
+          .setStyle(ButtonStyle.Danger)
+      );
 
-    saveTesterStats();
-
-    // 2 day cooldown
-
-    cooldowns[user.id] =
-      Date.now() + 2 * 24 * 60 * 60 * 1000;
-
-    saveCooldowns();
-
-    await interaction.reply({
-      content: "✅ Result sent",
-      ephemeral: true
-    });
-
-  }
-
-  // ================= TESTERSTATICS =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "testerstatics"
-  ) {
-
-    if (!isOwnerOrCo(interaction.member)) {
-      return interaction.reply({
-        content: "❌ Only owner/co-owner",
-        ephemeral: true
+      await channel.send({
+        content: `<@&${CO_OWNER_ROLE_ID}> New verification request`,
+        embeds: [embed],
+        components: [row]
       });
-    }
 
-    const tester =
-      interaction.options.getUser("tester");
+      const alertChannel =
+        interaction.guild.channels.cache.get(STAFF_ALERT_CHANNEL_ID);
 
-    const tested =
-      testerStats[tester.id] || 0;
+      if (alertChannel && username.toUpperCase() === "RUDRAGAMERZZ") {
+        alertChannel.send(
+          `🚨 @noorain_yt The guest is filling the form`
+        );
+      }
 
-    const embed = new EmbedBuilder()
-      .setColor("#00ffff")
-      .setTitle("📊 Tester Statistics")
-      .setDescription(`
-Tester:
-<@${tester.id}>
-
-Total Tested:
-${tested}
-`);
-
-    await interaction.reply({
-      embeds: [embed]
-    });
-
-  }
-
-  // ================= IP PREMIUM =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "ippremium"
-  ) {
-
-    if (!interaction.channel.name.startsWith("test-")) {
       return interaction.reply({
         content:
-          "❌ Use only in test channel",
+`✅ Your application has been submitted.
+
+📌 Kindly run /status to know about your application.`,
         ephemeral: true
       });
     }
-
-    if (!interaction.member.roles.cache.has(TESTER_ROLE)) {
-      return interaction.reply({
-        content:
-          "❌ Only testers can use this",
-        ephemeral: true
-      });
-    }
-
-    const embed = new EmbedBuilder()
-      .setColor("#00ff00")
-      .setTitle("💎 Premium Practice Servers")
-      .setDescription(`
-• eu.minemen.club
-• na.minemen.club
-• strays.gg
-• pvpland.net
-• play.catpvp.xyz
-`);
-
-    await interaction.reply({
-      embeds: [embed]
-    });
-
   }
-
-  // ================= IP CRACKED =================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "ipcracked"
-  ) {
-
-    if (!interaction.channel.name.startsWith("test-")) {
-      return interaction.reply({
-        content:
-          "❌ Use only in test channel",
-        ephemeral: true
-      });
-    }
-
-    if (!interaction.member.roles.cache.has(TESTER_ROLE)) {
-      return interaction.reply({
-        content:
-          "❌ Only testers can use this",
-        ephemeral: true
-      });
-    }
-
-    const embed = new EmbedBuilder()
-      .setColor("#ff0000")
-      .setTitle("🌍 Cracked Practice Servers")
-      .setDescription(`
-• pika.host
-• blocksmc.com
-• jartex.fun
-• ultimis.net
-• gamster.org
-`);
-
-    await interaction.reply({
-      embeds: [embed]
-    });
-
-  }
-
 });
+
+/* ================= LOGIN ================= */
 
 client.login(TOKEN);
