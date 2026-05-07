@@ -23,7 +23,7 @@ const fs = require("fs");
 // CONFIG
 // =========================
 
-const TOKEN = "MTUwMTUyNzIwOTA2MjQzMjg3Mg.GXH71_.ymlsntdCY6ZSJfxKkLgqx3bfPaI6hH_NNjfQkc"; // PUT TOKEN
+const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio"; // PUT TOKEN
 const CLIENT_ID = "1501211350464991363"; // PUT CLIENT ID
 
 const CO_OWNER_ROLE_ID = "1498188043016999012";
