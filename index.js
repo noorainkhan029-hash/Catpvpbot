@@ -1,3 +1,7 @@
+// index.js
+// MC PvP Tier Test Bot
+// discord.js v14
+
 const {
   Client,
   GatewayIntentBits,
@@ -7,841 +11,601 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  StringSelectMenuBuilder,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
-  StringSelectMenuBuilder,
-  SlashCommandBuilder,
-  REST,
-  Routes,
   Events
 } = require("discord.js");
 
 const fs = require("fs");
 
-// ======================================================
-// CONFIG
-// ======================================================
-
-const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio"; // BOT TOKEN
-const CLIENT_ID = "1501211350464991363"; // APPLICATION ID
-
-// CO OWNER ROLE
-const CO_OWNER_ROLE_ID = "1498188043016999012";
-
-// TESTER ROLE
-const TESTER_ROLE_ID = "1501510241928609863";
-
-// REQUEST CHANNEL
-const REQUEST_CHANNEL_ID = "1501860819611422801";
-
-// ======================================================
-// CLIENT
-// ======================================================
-
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildMessages
+    GatewayIntentBits.GuildMembers
   ]
-});
+};
 
-// ======================================================
-// DATABASE FILES
-// ======================================================
+const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio";
 
-const PROFILE_FILE = "./profiles.json";
-const QUEUE_FILE = "./queues.json";
-const COOLDOWN_FILE = "./cooldowns.json";
-const ACTIVE_TESTS_FILE = "./activeTests.json";
+// ================= SETTINGS =================
 
-// ======================================================
-// CREATE FILES
-// ======================================================
+const REQUEST_CHANNEL_ID = "1501860819611422801";
+const TESTER_ROLE_ID = "1501510241928609863";
+const CO_OWNER_ROLE_ID = "1498188043016999012";
 
-function ensureFile(file, defaultData) {
+const TIER_TEST_CATEGORY = "tier-tests";
 
-  if (!fs.existsSync(file)) {
+// WAITLIST ROLES
+const GAMEMODES = {
+  crystal: {
+    role: "PUT_CRYSTAL_WAITLIST_ROLE_ID",
+    cooldown: "PUT_CRYSTAL_COOLDOWN_ROLE_ID",
+    queueChannel: "PUT_WAITLIST_CRYSTAL_CHANNEL_ID"
+  },
 
-    fs.writeFileSync(
-      file,
-      JSON.stringify(defaultData, null, 2)
-    );
+  sword: {
+    role: "PUT_SWORD_WAITLIST_ROLE_ID",
+    cooldown: "PUT_SWORD_COOLDOWN_ROLE_ID",
+    queueChannel: "PUT_WAITLIST_SWORD_CHANNEL_ID"
+  },
 
+  axe: {
+    role: "PUT_AXE_WAITLIST_ROLE_ID",
+    cooldown: "PUT_AXE_COOLDOWN_ROLE_ID",
+    queueChannel: "PUT_WAITLIST_AXE_CHANNEL_ID"
+  },
+
+  nethpot: {
+    role: "PUT_NETHPOT_WAITLIST_ROLE_ID",
+    cooldown: "PUT_NETHPOT_COOLDOWN_ROLE_ID",
+    queueChannel: "PUT_WAITLIST_NETHPOT_CHANNEL_ID"
   }
+};
 
+// ================= FILES =================
+
+if (!fs.existsSync("./profiles.json")) {
+  fs.writeFileSync("./profiles.json", "{}");
 }
 
-ensureFile(PROFILE_FILE, {});
-ensureFile(QUEUE_FILE, {});
-ensureFile(COOLDOWN_FILE, {});
-ensureFile(ACTIVE_TESTS_FILE, {});
+if (!fs.existsSync("./queues.json")) {
+  fs.writeFileSync("./queues.json", JSON.stringify({
+    crystal: [],
+    sword: [],
+    axe: [],
+    nethpot: []
+  }, null, 2));
+}
 
-// ======================================================
-// HELPERS
-// ======================================================
+const loadProfiles = () =>
+  JSON.parse(fs.readFileSync("./profiles.json"));
 
-function readJSON(file) {
+const saveProfiles = (data) =>
+  fs.writeFileSync("./profiles.json", JSON.stringify(data, null, 2));
 
-  return JSON.parse(
-    fs.readFileSync(file)
+const loadQueues = () =>
+  JSON.parse(fs.readFileSync("./queues.json"));
+
+const saveQueues = (data) =>
+  fs.writeFileSync("./queues.json", JSON.stringify(data, null, 2));
+
+// ================= READY =================
+
+client.once("ready", async () => {
+  console.log(`${client.user.tag} online`);
+
+  const channel = await client.channels.fetch(REQUEST_CHANNEL_ID);
+
+  const messages = await channel.messages.fetch({ limit: 10 });
+
+  const alreadyExists = messages.find(
+    m =>
+      m.author.id === client.user.id &&
+      m.embeds.length > 0 &&
+      m.embeds[0].title === "📜 Evaluation Testing Waitlist & Roles"
   );
 
-}
+  if (alreadyExists) return;
 
-function writeJSON(file, data) {
+  const embed = new EmbedBuilder()
+    .setColor("#ff0000")
+    .setTitle("📜 Evaluation Testing Waitlist & Roles")
+    .setDescription(
+`## Step 1: Register Your Profile
 
-  fs.writeFileSync(
-    file,
-    JSON.stringify(data, null, 2)
-  );
+Click the \`Register / Update Profile\` button to set your in-game details.
 
-}
+## Step 2: Get a Waitlist Role
 
-// ======================================================
-// READY
-// ======================================================
+After registering, select any gamemode below to get the corresponding waitlist role.
 
-client.once(Events.ClientReady, async () => {
+Each role has a **5-day cooldown**
 
-  console.log(`${client.user.tag} is online.`);
+• **Region:** The server region you wish to test on.
 
-  try {
+• **Username:** The name of the account you will be testing on.
 
-    const commands = [
-
-      new SlashCommandBuilder()
-        .setName("panel")
-        .setDescription("Send tier test panel"),
-
-      new SlashCommandBuilder()
-        .setName("test")
-        .setDescription("Take next user from queue")
-        .addStringOption(option =>
-          option
-            .setName("gamemode")
-            .setDescription("Gamemode")
-            .setRequired(true)
-            .addChoices(
-              { name: "Crystal", value: "crystal" },
-              { name: "Sword", value: "sword" },
-              { name: "SMP", value: "smp" },
-              { name: "Netherite", value: "netherite" },
-              { name: "Axe", value: "axe" }
-            )
-        ),
-
-      new SlashCommandBuilder()
-        .setName("testdone")
-        .setDescription("Finish a test"),
-
-      new SlashCommandBuilder()
-        .setName("openqueue")
-        .setDescription("Open queue")
-        .addStringOption(option =>
-          option
-            .setName("gamemode")
-            .setDescription("Gamemode")
-            .setRequired(true)
-            .addChoices(
-              { name: "Crystal", value: "crystal" },
-              { name: "Sword", value: "sword" },
-              { name: "SMP", value: "smp" },
-              { name: "Netherite", value: "netherite" },
-              { name: "Axe", value: "axe" }
-            )
-        )
-
-    ].map(cmd => cmd.toJSON());
-
-    const rest =
-      new REST({ version: "10" })
-        .setToken(TOKEN);
-
-    await rest.put(
-      Routes.applicationCommands(CLIENT_ID),
-      { body: commands }
+🔨 Failure to provide authentic information will result in a denied test.`
     );
 
-    console.log("Commands registered.");
+  const registerButton = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("register_profile")
+      .setLabel("Register / Update Profile")
+      .setStyle(ButtonStyle.Success)
+  );
 
-  } catch (err) {
+  const gamemodeMenu = new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("select_gamemode")
+      .setPlaceholder("Select a gamemode to get the waitlist role")
+      .addOptions([
+        {
+          label: "Crystal",
+          value: "crystal"
+        },
+        {
+          label: "Sword",
+          value: "sword"
+        },
+        {
+          label: "Axe",
+          value: "axe"
+        },
+        {
+          label: "Nethpot",
+          value: "nethpot"
+        }
+      ])
+  );
 
-    console.log(err);
-
-  }
-
+  await channel.send({
+    embeds: [embed],
+    components: [registerButton, gamemodeMenu]
+  });
 });
 
-// ======================================================
-// INTERACTIONS
-// ======================================================
+// ================= INTERACTIONS =================
 
 client.on(Events.InteractionCreate, async interaction => {
 
-  // ======================================================
-  // /PANEL
-  // ======================================================
+  // ================= REGISTER BUTTON =================
 
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "panel"
-  ) {
+  if (interaction.isButton()) {
 
-    if (
-      !interaction.member.roles.cache.has(CO_OWNER_ROLE_ID)
-    ) {
+    if (interaction.customId === "register_profile") {
 
-      return interaction.reply({
-        content: "❌ Co-owner only.",
-        ephemeral: true
-      });
-
-    }
-
-    if (
-      interaction.channel.id !== REQUEST_CHANNEL_ID
-    ) {
-
-      return interaction.reply({
-        content:
-          "❌ Use this command in request-a-test channel.",
-        ephemeral: true
-      });
-
-    }
-
-    const embed =
-      new EmbedBuilder()
-        .setColor("#ff0000")
-        .setTitle("📜 Evaluation Testing Waitlist & Roles")
-        .setDescription(
-`## Step 1: Register Your Profile
-
-Click the button below to register/update your profile.
-
-## Step 2: Select Gamemode
-
-Choose your gamemode to join the queue automatically.
-
-⚠️ Queue cooldown applies after testing.`
-        );
-
-    const row1 =
-      new ActionRowBuilder()
-        .addComponents(
-
-          new ButtonBuilder()
-            .setCustomId("register_profile")
-            .setLabel("Register / Update Profile")
-            .setStyle(ButtonStyle.Success)
-
-        );
-
-    const row2 =
-      new ActionRowBuilder()
-        .addComponents(
-
-          new StringSelectMenuBuilder()
-            .setCustomId("gamemode_select")
-            .setPlaceholder("Select Gamemode")
-            .addOptions([
-              {
-                label: "Crystal",
-                value: "crystal"
-              },
-              {
-                label: "Sword",
-                value: "sword"
-              },
-              {
-                label: "SMP",
-                value: "smp"
-              },
-              {
-                label: "Netherite",
-                value: "netherite"
-              },
-              {
-                label: "Axe",
-                value: "axe"
-              }
-            ])
-
-        );
-
-    return interaction.reply({
-      embeds: [embed],
-      components: [row1, row2]
-    });
-
-  }
-
-  // ======================================================
-  // REGISTER BUTTON
-  // ======================================================
-
-  if (
-    interaction.isButton() &&
-    interaction.customId === "register_profile"
-  ) {
-
-    const modal =
-      new ModalBuilder()
-        .setCustomId("profile_modal")
+      const modal = new ModalBuilder()
+        .setCustomId("register_modal")
         .setTitle("Register Profile");
 
-    const usernameInput =
-      new TextInputBuilder()
-        .setCustomId("username")
+      const username = new TextInputBuilder()
+        .setCustomId("mc_username")
         .setLabel("Minecraft Username")
         .setStyle(TextInputStyle.Short)
         .setRequired(true);
 
-    const regionInput =
-      new TextInputBuilder()
+      const region = new TextInputBuilder()
         .setCustomId("region")
-        .setLabel("Region")
-        .setPlaceholder("EU / NA / AS / AU")
+        .setLabel("Region (AS/EU/NA/AU)")
         .setStyle(TextInputStyle.Short)
         .setRequired(true);
 
-    modal.addComponents(
-      new ActionRowBuilder()
-        .addComponents(usernameInput),
+      const youtube = new TextInputBuilder()
+        .setCustomId("youtube")
+        .setLabel("YouTube (optional)")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(false);
 
-      new ActionRowBuilder()
-        .addComponents(regionInput)
-    );
-
-    return interaction.showModal(modal);
-
-  }
-
-  // ======================================================
-  // PROFILE MODAL
-  // ======================================================
-
-  if (
-    interaction.isModalSubmit() &&
-    interaction.customId === "profile_modal"
-  ) {
-
-    const username =
-      interaction.fields.getTextInputValue("username");
-
-    const region =
-      interaction.fields.getTextInputValue("region");
-
-    const profiles =
-      readJSON(PROFILE_FILE);
-
-    profiles[interaction.user.id] = {
-      username,
-      region
-    };
-
-    writeJSON(PROFILE_FILE, profiles);
-
-    return interaction.reply({
-      content:
-`✅ Profile saved permanently.
-
-Now select a gamemode.`,
-      ephemeral: true
-    });
-
-  }
-
-  // ======================================================
-  // GAMEMODE SELECT
-  // ======================================================
-
-  if (
-    interaction.isStringSelectMenu() &&
-    interaction.customId === "gamemode_select"
-  ) {
-
-    const profiles =
-      readJSON(PROFILE_FILE);
-
-    if (
-      !profiles[interaction.user.id]
-    ) {
-
-      return interaction.reply({
-        content:
-`❌ Register profile first.`,
-        ephemeral: true
-      });
-
-    }
-
-    const gamemode =
-      interaction.values[0];
-
-    const cooldowns =
-      readJSON(COOLDOWN_FILE);
-
-    // COOLDOWN CHECK
-
-    if (
-      cooldowns[interaction.user.id] &&
-      cooldowns[interaction.user.id][gamemode]
-    ) {
-
-      return interaction.reply({
-        content:
-`❌ You are on cooldown for ${gamemode}.`,
-        ephemeral: true
-      });
-
-    }
-
-    // WAITLIST ROLE
-
-    const waitlistRoleName =
-      `waitlist-${gamemode}`;
-
-    let waitlistRole =
-      interaction.guild.roles.cache.find(
-        r =>
-          r.name.toLowerCase() ===
-          waitlistRoleName
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(username),
+        new ActionRowBuilder().addComponents(region),
+        new ActionRowBuilder().addComponents(youtube)
       );
 
-    if (!waitlistRole) {
+      return interaction.showModal(modal);
+    }
 
-      waitlistRole =
-        await interaction.guild.roles.create({
-          name: waitlistRoleName,
-          color: "Red"
+    // ================= JOIN QUEUE =================
+
+    if (interaction.customId.startsWith("join_")) {
+
+      const gamemode = interaction.customId.split("_")[1];
+
+      const queues = loadQueues();
+
+      if (queues[gamemode].includes(interaction.user.id)) {
+        return interaction.reply({
+          content: "❌ Already in queue.",
+          ephemeral: true
         });
-
-    }
-
-    // REMOVE OLD WAITLIST ROLES
-
-    interaction.member.roles.cache.forEach(
-      role => {
-
-        if (
-          role.name.startsWith("waitlist-")
-        ) {
-
-          interaction.member.roles
-            .remove(role)
-            .catch(() => {});
-
-        }
-
       }
-    );
 
-    // GIVE ROLE
+      queues[gamemode].push(interaction.user.id);
 
-    await interaction.member.roles.add(
-      waitlistRole
-    );
+      saveQueues(queues);
 
-    // QUEUE SAVE
-
-    const queues =
-      readJSON(QUEUE_FILE);
-
-    if (!queues[gamemode]) {
-
-      queues[gamemode] = [];
-
-    }
-
-    // PREVENT DUPLICATE
-
-    if (
-      queues[gamemode].includes(
-        interaction.user.id
-      )
-    ) {
+      await updateQueueEmbed(interaction.guild, gamemode);
 
       return interaction.reply({
-        content:
-`❌ Already in queue.`,
+        content: "✅ Joined queue.",
+        ephemeral: true
+      });
+    }
+
+    // ================= LEAVE QUEUE =================
+
+    if (interaction.customId.startsWith("leave_")) {
+
+      const gamemode = interaction.customId.split("_")[1];
+
+      const queues = loadQueues();
+
+      queues[gamemode] =
+        queues[gamemode].filter(
+          x => x !== interaction.user.id
+        );
+
+      saveQueues(queues);
+
+      await updateQueueEmbed(interaction.guild, gamemode);
+
+      return interaction.reply({
+        content: "✅ Left queue.",
+        ephemeral: true
+      });
+    }
+
+    // ================= ACCEPT =================
+
+    if (interaction.customId.startsWith("accept_")) {
+
+      await interaction.reply({
+        content: "✅ Test accepted.",
+        ephemeral: true
+      });
+    }
+
+    // ================= DENY =================
+
+    if (interaction.customId.startsWith("deny_")) {
+
+      const data = interaction.customId.split("_");
+
+      const userId = data[1];
+      const gamemode = data[2];
+
+      const member =
+        await interaction.guild.members.fetch(userId);
+
+      await member.roles.remove(
+        GAMEMODES[gamemode].role
+      );
+
+      await member.roles.add(
+        GAMEMODES[gamemode].cooldown
+      );
+
+      return interaction.reply({
+        content: "❌ User denied and cooldown role added.",
+        ephemeral: true
+      });
+    }
+
+    // ================= CLOSE =================
+
+    if (interaction.customId === "close_test") {
+
+      await interaction.reply({
+        content: "🗑 Closing channel...",
         ephemeral: true
       });
 
+      setTimeout(() => {
+        interaction.channel.delete().catch(() => {});
+      }, 3000);
     }
-
-    queues[gamemode].push(
-      interaction.user.id
-    );
-
-    writeJSON(QUEUE_FILE, queues);
-
-    return interaction.reply({
-      content:
-`✅ Added to ${gamemode} queue.
-
-Queue Position:
-#${queues[gamemode].length}`,
-      ephemeral: true
-    });
-
   }
 
-  // ======================================================
-  // /TEST
-  // ======================================================
+  // ================= MODAL =================
 
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "test"
-  ) {
+  if (interaction.isModalSubmit()) {
 
-    if (
-      !interaction.member.roles.cache.has(TESTER_ROLE_ID)
-    ) {
+    if (interaction.customId === "register_modal") {
 
-      return interaction.reply({
-        content:
-          "❌ Tester only.",
-        ephemeral: true
-      });
+      const profiles = loadProfiles();
 
-    }
+      profiles[interaction.user.id] = {
+        username:
+          interaction.fields.getTextInputValue("mc_username"),
 
-    const gamemode =
-      interaction.options.getString("gamemode");
+        region:
+          interaction.fields.getTextInputValue("region"),
 
-    const queues =
-      readJSON(QUEUE_FILE);
+        youtube:
+          interaction.fields.getTextInputValue("youtube") || "None"
+      };
 
-    if (
-      !queues[gamemode] ||
-      queues[gamemode].length === 0
-    ) {
+      saveProfiles(profiles);
 
       return interaction.reply({
-        content:
-`❌ No users in ${gamemode} queue.`,
+        content: "✅ Profile saved permanently.",
         ephemeral: true
       });
-
     }
+  }
+
+  // ================= SELECT MENU =================
+
+  if (interaction.isStringSelectMenu()) {
+
+    if (interaction.customId === "select_gamemode") {
+
+      const gamemode = interaction.values[0];
+
+      const profiles = loadProfiles();
+
+      if (!profiles[interaction.user.id]) {
+        return interaction.reply({
+          content: "❌ Register profile first.",
+          ephemeral: true
+        });
+      }
+
+      const member =
+        await interaction.guild.members.fetch(
+          interaction.user.id
+        );
+
+      if (
+        member.roles.cache.has(
+          GAMEMODES[gamemode].cooldown
+        )
+      ) {
+        return interaction.reply({
+          content: "❌ Cooldown active.",
+          ephemeral: true
+        });
+      }
+
+      await member.roles.add(
+        GAMEMODES[gamemode].role
+      );
+
+      const queues = loadQueues();
+
+      if (!queues[gamemode].includes(interaction.user.id)) {
+        queues[gamemode].push(interaction.user.id);
+      }
+
+      saveQueues(queues);
+
+      await updateQueueEmbed(interaction.guild, gamemode);
+
+      return interaction.reply({
+        content: `✅ Added to ${gamemode} queue.`,
+        ephemeral: true
+      });
+    }
+  }
+});
+
+// ================= QUEUE EMBED =================
+
+async function updateQueueEmbed(guild, gamemode) {
+
+  const data = GAMEMODES[gamemode];
+
+  const channel =
+    await guild.channels.fetch(data.queueChannel);
+
+  const queues = loadQueues();
+
+  let queueText = "";
+
+  if (queues[gamemode].length === 0) {
+    queueText = "No players in queue.";
+  } else {
+
+    for (let i = 0; i < queues[gamemode].length; i++) {
+      queueText += `${i + 1}. <@${queues[gamemode][i]}>\n`;
+    }
+  }
+
+  const embed = new EmbedBuilder()
+    .setColor("#00ff88")
+    .setTitle(`${gamemode.toUpperCase()} Queue Available!`)
+    .setDescription(
+`The queue is now open and updates in real-time.
+
+📋 Queue
+
+${queueText}`
+    );
+
+  const buttons = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`join_${gamemode}`)
+      .setLabel("Join")
+      .setStyle(ButtonStyle.Success),
+
+    new ButtonBuilder()
+      .setCustomId(`leave_${gamemode}`)
+      .setLabel("Leave")
+      .setStyle(ButtonStyle.Danger)
+  );
+
+  const messages =
+    await channel.messages.fetch({ limit: 10 });
+
+  const existing =
+    messages.find(
+      m =>
+        m.author.id === client.user.id &&
+        m.embeds.length > 0
+    );
+
+  if (existing) {
+    await existing.edit({
+      embeds: [embed],
+      components: [buttons]
+    });
+  } else {
+    await channel.send({
+      embeds: [embed],
+      components: [buttons]
+    });
+  }
+}
+
+// ================= COMMANDS =================
+
+client.on("messageCreate", async message => {
+
+  if (message.author.bot) return;
+
+  // ================= /test =================
+
+  if (message.content.startsWith("/test")) {
+
+    if (
+      !message.member.roles.cache.has(
+        TESTER_ROLE_ID
+      )
+    ) {
+      return message.reply(
+        "❌ Tester role required."
+      );
+    }
+
+    const args =
+      message.content.split(" ");
+
+    const gamemode = args[1];
+
+    if (!GAMEMODES[gamemode]) {
+      return message.reply(
+        "❌ Invalid gamemode."
+      );
+    }
+
+    const queues = loadQueues();
 
     const userId =
-      queues[gamemode].shift();
+      queues[gamemode][0];
 
-    writeJSON(QUEUE_FILE, queues);
-
-    const member =
-      await interaction.guild.members
-        .fetch(userId)
-        .catch(() => null);
-
-    if (!member) {
-
-      return interaction.reply({
-        content:
-          "❌ User not found.",
-        ephemeral: true
-      });
-
+    if (!userId) {
+      return message.reply(
+        "❌ Queue empty."
+      );
     }
 
-    // CATEGORY
+    queues[gamemode].shift();
 
-    let category =
-      interaction.guild.channels.cache.find(
+    saveQueues(queues);
+
+    await updateQueueEmbed(
+      message.guild,
+      gamemode
+    );
+
+    const profiles = loadProfiles();
+
+    const profile = profiles[userId];
+
+    const category =
+      message.guild.channels.cache.find(
         c =>
-          c.name === "active-tests" &&
+          c.name === TIER_TEST_CATEGORY &&
           c.type === ChannelType.GuildCategory
       );
 
-    if (!category) {
-
-      category =
-        await interaction.guild.channels.create({
-          name: "active-tests",
-          type: ChannelType.GuildCategory
-        });
-
-    }
-
-    // CREATE CHANNEL
-
-    const channel =
-      await interaction.guild.channels.create({
-
-        name:
-          `test-${member.user.username}`,
-
+    const testChannel =
+      await message.guild.channels.create({
+        name: `test-${profile.username}`,
         type: ChannelType.GuildText,
-
-        parent: category.id,
-
-        permissionOverwrites: [
-
-          {
-            id: interaction.guild.id,
-            deny: [
-              PermissionsBitField.Flags.ViewChannel
-            ]
-          },
-
-          {
-            id: member.id,
-            allow: [
-              PermissionsBitField.Flags.ViewChannel,
-              PermissionsBitField.Flags.SendMessages
-            ]
-          },
-
-          {
-            id: TESTER_ROLE_ID,
-            allow: [
-              PermissionsBitField.Flags.ViewChannel,
-              PermissionsBitField.Flags.SendMessages
-            ]
-          }
-
-        ]
-
+        parent: category.id
       });
 
-    const activeTests =
-      readJSON(ACTIVE_TESTS_FILE);
+    const embed = new EmbedBuilder()
+      .setColor("#00ffaa")
+      .setTitle("📋 Tier Test Request")
+      .setDescription(
+`👤 User
+<@${userId}>
 
-    activeTests[channel.id] = {
-      userId: member.id,
-      gamemode
-    };
+🎮 Username
+${profile.username}
 
-    writeJSON(
-      ACTIVE_TESTS_FILE,
-      activeTests
-    );
+🌍 Region
+${profile.region}
 
-    await channel.send({
-      content:
-`${member} <@&${TESTER_ROLE_ID}>`,
-      embeds: [
-
-        new EmbedBuilder()
-          .setColor("Green")
-          .setTitle("⚔️ Tier Test Started")
-          .setDescription(
-`Gamemode: ${gamemode}`
-          )
-
-      ]
-    });
-
-    return interaction.reply({
-      content:
-`✅ Started test for ${member}`,
-      ephemeral: true
-    });
-
-  }
-
-  // ======================================================
-  // /TESTDONE
-  // ======================================================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "testdone"
-  ) {
-
-    if (
-      !interaction.member.roles.cache.has(TESTER_ROLE_ID)
-    ) {
-
-      return interaction.reply({
-        content:
-          "❌ Tester only.",
-        ephemeral: true
-      });
-
-    }
-
-    const activeTests =
-      readJSON(ACTIVE_TESTS_FILE);
-
-    const data =
-      activeTests[interaction.channel.id];
-
-    if (!data) {
-
-      return interaction.reply({
-        content:
-          "❌ This is not a test channel.",
-        ephemeral: true
-      });
-
-    }
-
-    const member =
-      await interaction.guild.members
-        .fetch(data.userId)
-        .catch(() => null);
-
-    if (!member) {
-
-      return interaction.reply({
-        content:
-          "❌ User not found.",
-        ephemeral: true
-      });
-
-    }
-
-    // REMOVE WAITLIST ROLE
-
-    member.roles.cache.forEach(role => {
-
-      if (
-        role.name.startsWith("waitlist-")
-      ) {
-
-        member.roles
-          .remove(role)
-          .catch(() => {});
-
-      }
-
-    });
-
-    // COOLDOWN ROLE
-
-    const cooldownRoleName =
-      `cooldown-${data.gamemode}`;
-
-    let cooldownRole =
-      interaction.guild.roles.cache.find(
-        r =>
-          r.name.toLowerCase() ===
-          cooldownRoleName
-      );
-
-    if (!cooldownRole) {
-
-      cooldownRole =
-        await interaction.guild.roles.create({
-          name: cooldownRoleName,
-          color: "Blue"
-        });
-
-    }
-
-    await member.roles.add(
-      cooldownRole
-    );
-
-    // SAVE COOLDOWN
-
-    const cooldowns =
-      readJSON(COOLDOWN_FILE);
-
-    if (!cooldowns[member.id]) {
-
-      cooldowns[member.id] = {};
-
-    }
-
-    cooldowns[member.id][data.gamemode] = true;
-
-    writeJSON(
-      COOLDOWN_FILE,
-      cooldowns
-    );
-
-    delete activeTests[
-      interaction.channel.id
-    ];
-
-    writeJSON(
-      ACTIVE_TESTS_FILE,
-      activeTests
-    );
-
-    await interaction.reply({
-      content:
-`✅ Test completed for ${member}
-
-Cooldown role added.`,
-    });
-
-    // DELETE CHANNEL
-
-    setTimeout(async () => {
-
-      await interaction.channel
-        .delete()
-        .catch(() => {});
-
-    }, 5000);
-
-  }
-
-  // ======================================================
-  // /OPENQUEUE
-  // ======================================================
-
-  if (
-    interaction.isChatInputCommand() &&
-    interaction.commandName === "openqueue"
-  ) {
-
-    if (
-      !interaction.member.roles.cache.has(TESTER_ROLE_ID)
-    ) {
-
-      return interaction.reply({
-        content:
-          "❌ Tester only.",
-        ephemeral: true
-      });
-
-    }
-
-    const gamemode =
-      interaction.options.getString("gamemode");
-
-    const queues =
-      readJSON(QUEUE_FILE);
-
-    const amount =
-      queues[gamemode]
-        ? queues[gamemode].length
-        : 0;
-
-    return interaction.reply({
-
-      embeds: [
-
-        new EmbedBuilder()
-          .setColor("Green")
-          .setTitle("🟢 Queue Opened")
-          .setDescription(
-`Gamemode:
+⚔ Gamemode
 ${gamemode}
 
-Users Waiting:
-${amount}`
-          )
+📺 YouTube
+${profile.youtube}`
+      );
 
-      ]
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`accept_${userId}`)
+        .setLabel("Accept")
+        .setStyle(ButtonStyle.Success),
 
+      new ButtonBuilder()
+        .setCustomId(`deny_${userId}_${gamemode}`)
+        .setLabel("Deny")
+        .setStyle(ButtonStyle.Danger),
+
+      new ButtonBuilder()
+        .setCustomId("close_test")
+        .setLabel("Close")
+        .setStyle(ButtonStyle.Secondary)
+    );
+
+    await testChannel.send({
+      content: `<@&${TESTER_ROLE_ID}>`,
+      embeds: [embed],
+      components: [row]
     });
-
   }
 
-});
+  // ================= /testdone =================
 
-// ======================================================
-// LOGIN
-// ======================================================
+  if (message.content.startsWith("/testdone")) {
+
+    if (
+      !message.member.roles.cache.has(
+        TESTER_ROLE_ID
+      )
+    ) {
+      return;
+    }
+
+    const args =
+      message.content.split(" ");
+
+    const userId = args[1];
+    const gamemode = args[2];
+
+    const member =
+      await message.guild.members.fetch(userId);
+
+    await member.roles.remove(
+      GAMEMODES[gamemode].role
+    );
+
+    await member.roles.add(
+      GAMEMODES[gamemode].cooldown
+    );
+
+    message.reply(
+      "✅ Cooldown role added."
+    );
+  }
+});
 
 client.login(TOKEN);
