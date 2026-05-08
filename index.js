@@ -216,4 +216,4 @@ client.on(Events.InteractionCreate, async interaction => {
 
 });
 
-client.login(TOKEN);
+client.login(MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME);
