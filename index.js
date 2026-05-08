@@ -1,8 +1,3 @@
-// ==========================================
-// MC PVP COACHING BOT
-// Discord.js v14
-// ==========================================
-
 const {
   Client,
   GatewayIntentBits,
@@ -30,327 +25,236 @@ const client = new Client({
   partials: [Partials.Channel]
 });
 
-// ==========================================
-// TOKEN
-// ==========================================
+const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio";
 
-const token = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio";
+const REQUEST_CHANNEL_ID = "1501860819611422801";
+const CATEGORY_ID = "1501882687286280323";
+const VOLUNTARY_TESTER_ROLE = "1501876278536573108";
 
-// ==========================================
-// CONFIG
-// ==========================================
-
-const CONFIG = {
-
-  TEST_CATEGORY: "1501882687286280323",
-  RESULTS_CHANNEL: "1501883031969861672",
-
-  ROLES: {
-    crystal: "1501872130953052331",
-    nethpot: "1501876278536573108",
-    smp: "1501876369477472439",
-    sword: "1501876660272631889",
-    axe: "1501876832440422564",
-    mace: "1501876948975095852",
-    spearmace: "1501877128155631646"
+const GAME_MODES = {
+  crystal: {
+    role: "1501872130953052331",
+    cooldown: "1501882727702728734"
   },
 
-  COOLDOWN_ROLES: {
-    mace: "1501882427046629566",
-    crystal: "1501882727702728734",
-    smp: "1501882937153421332",
-    nethpot: "1501883072654737408",
-    spearmace: "1501883162912096326",
-    sword: "1501883230259773551",
-    axe: "1501883315223924846"
+  nethpot: {
+    role: "1501876278536573108",
+    cooldown: "1501883072654737408"
   },
 
-  QUEUE_CHANNELS: {
-    crystal: "1501875818224423093",
-    nethpot: "1501875903846682634",
-    axe: "1501875962655146014",
-    mace: "1501876037443911800",
-    sword: "1501876088605773934",
-    smp: "1501876179043483648",
-    spearmace: "1501878748285239346"
+  smp: {
+    role: "1501876369477472439",
+    cooldown: "1501882937153421332"
+  },
+
+  sword: {
+    role: "1501876660272631889",
+    cooldown: "1501883230259773551"
+  },
+
+  axe: {
+    role: "1501876832440422564",
+    cooldown: "1501883315223924846"
+  },
+
+  mace: {
+    role: "1501876948975095852",
+    cooldown: "1501882427046629566"
+  },
+
+  spearmace: {
+    role: "1501877128155631646",
+    cooldown: "1501883162912096326"
   }
 };
 
-// ==========================================
-// DATABASE
-// ==========================================
+let profiles = {};
+let activeTests = {};
 
-if (!fs.existsSync("./database.json")) {
-  fs.writeFileSync("./database.json", JSON.stringify({
-    profiles: {},
-    queues: {
-      crystal: [],
-      nethpot: [],
-      axe: [],
-      mace: [],
-      sword: [],
-      smp: [],
-      spearmace: []
-    }
-  }, null, 2));
+if (fs.existsSync("./profile.json")) {
+  profiles = JSON.parse(fs.readFileSync("./profile.json"));
 }
 
-function loadDB() {
-  return JSON.parse(fs.readFileSync("./database.json"));
+if (fs.existsSync("./activeTests.json")) {
+  activeTests = JSON.parse(fs.readFileSync("./activeTests.json"));
 }
 
-function saveDB(data) {
-  fs.writeFileSync("./database.json", JSON.stringify(data, null, 2));
+function saveProfiles() {
+  fs.writeFileSync("./profile.json", JSON.stringify(profiles, null, 2));
 }
 
-// ==========================================
-// READY
-// ==========================================
+function saveTests() {
+  fs.writeFileSync("./activeTests.json", JSON.stringify(activeTests, null, 2));
+}
 
-client.once("ready", () => {
-  console.log(`${client.user.tag} is online`);
+client.once("ready", async () => {
+  console.log(`${client.user.tag} online`);
+
+  const channel = await client.channels.fetch(REQUEST_CHANNEL_ID);
+
+  if (!channel) return;
+
+  const embed = new EmbedBuilder()
+    .setColor("#5865F2")
+    .setTitle("📝 PrimeTiers Testing Waitlist & Roles")
+    .setDescription(
+`**Step 1: Register Your Profile**
+Click the button below to save your IGN and account type.
+
+**Step 2: Get a Waitlist Role**
+Choose a gamemode from the dropdown.
+
+• Username: Minecraft username
+• Account Type: Premium or Cracked
+
+⚠ Failure to provide authentic information may result in denial.`
+    );
+
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("register_profile")
+      .setLabel("Register / Update Profile")
+      .setStyle(ButtonStyle.Success)
+  );
+
+  const row2 = new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("select_mode")
+      .setPlaceholder("Select a gamemode to get the waitlist role")
+      .addOptions([
+        {
+          label: "Crystal",
+          value: "crystal"
+        },
+        {
+          label: "NethPot",
+          value: "nethpot"
+        },
+        {
+          label: "SMP",
+          value: "smp"
+        },
+        {
+          label: "Sword",
+          value: "sword"
+        },
+        {
+          label: "Axe",
+          value: "axe"
+        },
+        {
+          label: "Mace",
+          value: "mace"
+        },
+        {
+          label: "Spear & Mace",
+          value: "spearmace"
+        }
+      ])
+  );
+
+  await channel.send({
+    embeds: [embed],
+    components: [row1, row2]
+  });
 });
 
-// ==========================================
-// COMMAND
-// ==========================================
-
-client.on("messageCreate", async (message) => {
-
-  if (message.content === "!setup") {
-
-    const embed = new EmbedBuilder()
-      .setColor("#8b5cf6")
-      .setTitle("📋 PrimeTiers Testing Waitlist & Roles")
-      .setDescription(
-        `**Step 1: Register Your Profile**\n` +
-        `Click the button below to register.\n\n` +
-        `**Step 2: Select Gamemode**\n` +
-        `Receive waitlist role automatically.\n\n` +
-        `⚠️ Fake information may result in denial.`
-      );
-
-    const buttons = new ActionRowBuilder()
-      .addComponents(
-        new ButtonBuilder()
-          .setCustomId("register")
-          .setLabel("Register / Update Profile")
-          .setStyle(ButtonStyle.Success)
-      );
-
-    const menu = new ActionRowBuilder()
-      .addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId("gamemode_select")
-          .setPlaceholder("Select a gamemode to get the waitlist role")
-          .addOptions([
-            { label: "Neth Pot", value: "nethpot", emoji: "🧪" },
-            { label: "Sword", value: "sword", emoji: "⚔️" },
-            { label: "Axe", value: "axe", emoji: "🪓" },
-            { label: "Crystal", value: "crystal", emoji: "💎" },
-            { label: "SMP", value: "smp", emoji: "🌿" },
-            { label: "Mace", value: "mace", emoji: "🔨" },
-            { label: "Spear & Mace", value: "spearmace", emoji: "🗡️" }
-          ])
-      );
-
-    message.channel.send({
-      embeds: [embed],
-      components: [buttons, menu]
-    });
-  }
-});
-
-// ==========================================
-// INTERACTIONS
-// ==========================================
-
-client.on("interactionCreate", async (interaction) => {
-
-  // ======================================
-  // REGISTER BUTTON
-  // ======================================
+client.on("interactionCreate", async interaction => {
 
   if (interaction.isButton()) {
 
-    if (interaction.customId === "register") {
+    if (interaction.customId === "register_profile") {
 
-      const accountMenu = new ActionRowBuilder()
-        .addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId("account_type")
-            .setPlaceholder("Select your account type")
-            .addOptions([
-              {
-                label: "Premium",
-                value: "premium",
-                emoji: "💻"
-              },
-              {
-                label: "Cracked",
-                value: "cracked",
-                emoji: "🔓"
-              }
-            ])
-        );
-
-      return interaction.reply({
-        content: "👀 Select your account type",
-        components: [accountMenu],
-        ephemeral: true
-      });
-    }
-
-    // ======================================
-    // JOIN QUEUE
-    // ======================================
-
-    if (interaction.customId.startsWith("join_")) {
-
-      const mode = interaction.customId.split("_")[1];
-
-      const db = loadDB();
-
-      if (db.queues[mode].includes(interaction.user.id)) {
-        return interaction.reply({
-          content: "❌ Already in queue",
-          ephemeral: true
-        });
-      }
-
-      db.queues[mode].push(interaction.user.id);
-      saveDB(db);
-
-      return interaction.reply({
-        content: `✅ Joined ${mode} queue\nPosition: #${db.queues[mode].length}`,
-        ephemeral: true
-      });
-    }
-
-    // ======================================
-    // LEAVE QUEUE
-    // ======================================
-
-    if (interaction.customId.startsWith("leave_")) {
-
-      const mode = interaction.customId.split("_")[1];
-
-      const db = loadDB();
-
-      db.queues[mode] = db.queues[mode].filter(
-        x => x !== interaction.user.id
+      const select = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("account_type")
+          .setPlaceholder("Select your account type")
+          .addOptions([
+            {
+              label: "Premium (Official Minecraft)",
+              value: "premium"
+            },
+            {
+              label: "Cracked",
+              value: "cracked"
+            }
+          ])
       );
 
-      saveDB(db);
+      const embed = new EmbedBuilder()
+        .setColor("#5865F2")
+        .setTitle("📝 Profile Registration — Step 1/2")
+        .setDescription("👀 Select your account type below to continue.");
 
       return interaction.reply({
-        content: "✅ Left queue",
+        embeds: [embed],
+        components: [select],
         ephemeral: true
       });
     }
 
-    // ======================================
-    // NEXT BUTTON
-    // ======================================
+    if (interaction.customId.startsWith("accept_")) {
 
-    if (interaction.customId.startsWith("next_")) {
+      const userId = interaction.customId.split("_")[1];
 
-      const mode = interaction.customId.split("_")[1];
+      const data = activeTests[userId];
 
-      const db = loadDB();
-
-      const nextUser = db.queues[mode][0];
-
-      if (!nextUser) {
+      if (!data) {
         return interaction.reply({
-          content: "❌ Queue empty",
+          content: "Test not found.",
           ephemeral: true
         });
       }
 
-      db.queues[mode].shift();
-      saveDB(db);
+      const member = await interaction.guild.members.fetch(userId);
 
-      const guild = interaction.guild;
+      await member.roles.add(GAME_MODES[data.mode].cooldown);
 
-      const member = await guild.members.fetch(nextUser);
+      const embed = new EmbedBuilder()
+        .setColor("Green")
+        .setTitle("✅ Test Accepted")
+        .setDescription(`${member} has been accepted.`);
 
-      // ==================================
-      // CREATE TEST CHANNEL
-      // ONLY HERE
-      // ==================================
-
-      const channel = await guild.channels.create({
-        name: `test-${member.user.username}`,
-        type: ChannelType.GuildText,
-        parent: CONFIG.TEST_CATEGORY,
-        permissionOverwrites: [
-          {
-            id: guild.id,
-            deny: [PermissionsBitField.Flags.ViewChannel]
-          },
-          {
-            id: member.id,
-            allow: [
-              PermissionsBitField.Flags.ViewChannel,
-              PermissionsBitField.Flags.SendMessages
-            ]
-          },
-          {
-            id: interaction.user.id,
-            allow: [
-              PermissionsBitField.Flags.ViewChannel,
-              PermissionsBitField.Flags.SendMessages
-            ]
-          }
-        ]
-      });
-
-      const testEmbed = new EmbedBuilder()
-        .setColor("#00ff99")
-        .setTitle("📋 Tier Test Request")
-        .setDescription(
-          `👤 User: <@${member.id}>\n` +
-          `🎮 Tester: <@${interaction.user.id}>\n` +
-          `⚔️ Gamemode: ${mode}`
-        );
-
-      await channel.send({
-        content: `<@${member.id}> <@${interaction.user.id}>`,
-        embeds: [testEmbed]
-      });
-
-      return interaction.reply({
-        content: `✅ Created ${channel}`,
-        ephemeral: true
+      await interaction.update({
+        embeds: [embed],
+        components: []
       });
     }
 
-    // ======================================
-    // CLOSE TEST
-    // ======================================
+    if (interaction.customId.startsWith("deny_")) {
 
-    if (interaction.customId === "close_test") {
+      const userId = interaction.customId.split("_")[1];
 
-      await interaction.reply({
-        content: "🗑️ Closing in 5 seconds..."
+      const embed = new EmbedBuilder()
+        .setColor("Red")
+        .setTitle("❌ Test Denied");
+
+      await interaction.update({
+        embeds: [embed],
+        components: []
       });
+    }
 
-      setTimeout(() => {
-        interaction.channel.delete().catch(() => {});
-      }, 5000);
+    if (interaction.customId.startsWith("close_")) {
+
+      const userId = interaction.customId.split("_")[1];
+
+      const data = activeTests[userId];
+
+      if (!data) return;
+
+      const channel = await client.channels.fetch(data.channel);
+
+      if (channel) {
+        await channel.delete();
+      }
+
+      delete activeTests[userId];
+      saveTests();
     }
   }
 
-  // ======================================
-  // ACCOUNT TYPE
-  // ======================================
-
   if (interaction.isStringSelectMenu()) {
-
-    // ==================================
-    // ACCOUNT TYPE SELECT
-    // ==================================
 
     if (interaction.customId === "account_type") {
 
@@ -358,7 +262,7 @@ client.on("interactionCreate", async (interaction) => {
 
       const modal = new ModalBuilder()
         .setCustomId(`register_modal_${type}`)
-        .setTitle("Profile Registration");
+        .setTitle("Profile Registration — Step 2/2");
 
       const ign = new TextInputBuilder()
         .setCustomId("ign")
@@ -368,7 +272,7 @@ client.on("interactionCreate", async (interaction) => {
 
       const skin = new TextInputBuilder()
         .setCustomId("skin")
-        .setLabel("Skin URL")
+        .setLabel("Skin URL (Cracked Only)")
         .setStyle(TextInputStyle.Short)
         .setRequired(false);
 
@@ -380,71 +284,113 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.showModal(modal);
     }
 
-    // ==================================
-    // GAMEMODE SELECT
-    // ==================================
-
-    if (interaction.customId === "gamemode_select") {
+    if (interaction.customId === "select_mode") {
 
       const mode = interaction.values[0];
 
-      const roleId = CONFIG.ROLES[mode];
+      const profile = profiles[interaction.user.id];
 
-      if (!roleId) return;
+      if (!profile) {
+        return interaction.reply({
+          content: "Register first.",
+          ephemeral: true
+        });
+      }
 
-      const member = interaction.member;
+      const guildMember = await interaction.guild.members.fetch(interaction.user.id);
 
-      await member.roles.add(roleId);
+      await guildMember.roles.add(GAME_MODES[mode].role);
 
-      const queueEmbed = new EmbedBuilder()
-        .setColor("#8b5cf6")
-        .setTitle(`🏆 ${mode} Queue`)
-        .setDescription(
-          `Use the buttons below to join or leave queue.`
+      const overwrites = [
+        {
+          id: interaction.guild.id,
+          deny: [PermissionsBitField.Flags.ViewChannel]
+        },
+        {
+          id: interaction.user.id,
+          allow: [
+            PermissionsBitField.Flags.ViewChannel,
+            PermissionsBitField.Flags.SendMessages
+          ]
+        },
+        {
+          id: VOLUNTARY_TESTER_ROLE,
+          allow: [
+            PermissionsBitField.Flags.ViewChannel,
+            PermissionsBitField.Flags.SendMessages
+          ]
+        }
+      ];
+
+      const channel = await interaction.guild.channels.create({
+        name: `test-${interaction.user.username}`,
+        type: ChannelType.GuildText,
+        parent: CATEGORY_ID,
+        permissionOverwrites: overwrites
+      });
+
+      activeTests[interaction.user.id] = {
+        channel: channel.id,
+        mode
+      };
+
+      saveTests();
+
+      const embed = new EmbedBuilder()
+        .setColor("#00ff99")
+        .setTitle("📋 Tier Test Request")
+        .addFields(
+          {
+            name: "👤 User",
+            value: `${interaction.user}`
+          },
+          {
+            name: "🎮 Username",
+            value: profile.ign
+          },
+          {
+            name: "🌍 Region",
+            value: "AS"
+          },
+          {
+            name: "⚔ Gamemode",
+            value: mode
+          },
+          {
+            name: "📺 YouTube",
+            value: "None"
+          }
         );
 
-      const row = new ActionRowBuilder()
-        .addComponents(
-          new ButtonBuilder()
-            .setCustomId(`join_${mode}`)
-            .setLabel("Join")
-            .setStyle(ButtonStyle.Success),
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`accept_${interaction.user.id}`)
+          .setLabel("Accept")
+          .setStyle(ButtonStyle.Success),
 
-          new ButtonBuilder()
-            .setCustomId(`leave_${mode}`)
-            .setLabel("Leave")
-            .setStyle(ButtonStyle.Danger),
+        new ButtonBuilder()
+          .setCustomId(`deny_${interaction.user.id}`)
+          .setLabel("Deny")
+          .setStyle(ButtonStyle.Danger),
 
-          new ButtonBuilder()
-            .setCustomId(`next_${mode}`)
-            .setLabel("Next")
-            .setStyle(ButtonStyle.Primary),
+        new ButtonBuilder()
+          .setCustomId(`close_${interaction.user.id}`)
+          .setLabel("Close")
+          .setStyle(ButtonStyle.Secondary)
+      );
 
-          new ButtonBuilder()
-            .setCustomId(`close_${mode}`)
-            .setLabel("Close")
-            .setStyle(ButtonStyle.Secondary)
-        );
-
-      const channelId = CONFIG.QUEUE_CHANNELS[mode];
-
-      const queueChannel = await client.channels.fetch(channelId);
-
-      await queueChannel.send({
-        embeds: [queueEmbed],
+      await channel.send({
+        content: `<@&${VOLUNTARY_TESTER_ROLE}>`,
+        embeds: [embed],
         components: [row]
       });
 
       return interaction.reply({
-        content: `✅ Received ${mode} waitlist role`,
+        content: `Queue created: ${channel}`,
         ephemeral: true
       });
     }
   }
-
-  // ======================================
-  // MODAL SUBMIT
-  // ======================================
 
   if (interaction.isModalSubmit()) {
 
@@ -455,36 +401,20 @@ client.on("interactionCreate", async (interaction) => {
       const ign = interaction.fields.getTextInputValue("ign");
       const skin = interaction.fields.getTextInputValue("skin");
 
-      const db = loadDB();
-
-      db.profiles[interaction.user.id] = {
+      profiles[interaction.user.id] = {
         ign,
         skin,
         type
       };
 
-      saveDB(db);
-
-      const embed = new EmbedBuilder()
-        .setColor("#00ff99")
-        .setTitle("✅ Profile Saved")
-        .setDescription(
-          `👤 Username: ${ign}\n` +
-          `💻 Account Type: ${type}\n` +
-          `🖼️ Skin URL: ${skin || "None"}`
-        );
+      saveProfiles();
 
       return interaction.reply({
-        embeds: [embed],
+        content: "✅ Profile saved successfully.",
         ephemeral: true
       });
     }
   }
 });
 
-// ==========================================
-// LOGIN
-// ==========================================
-
-client.login(token);
-
+client.login(TOKEN);
