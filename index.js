@@ -1,8 +1,7 @@
-// =========================================
-// MC PVP TIER TEST BOT
-// FULL SAFE VERSION
+// ============================================
+// MC PVP TIER TEST BOT - FULL SAFE VERSION
 // discord.js v14
-// =========================================
+// ============================================
 
 const {
   Client,
@@ -13,9 +12,9 @@ const {
   SlashCommandBuilder,
   EmbedBuilder,
   ActionRowBuilder,
-  StringSelectMenuBuilder,
   ButtonBuilder,
   ButtonStyle,
+  StringSelectMenuBuilder,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -25,34 +24,23 @@ const {
 
 const fs = require("fs");
 
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildMessages
-  ],
-  partials: [Partials.Channel]
-});
-
-// =========================================
+// ============================================
 // CONFIG
-// =========================================
+// ============================================
 
 const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio";
 const CLIENT_ID = "1501211350464991363";
 const GUILD_ID = "1501811437956874341";
 
-// channels
 const REQUEST_CHANNEL_ID = "1501860819611422801";
 const TEST_CATEGORY_ID = "1501911437956874341";
 
-// roles
 const TESTER_ROLE_ID = "1501510241928609863";
 const CO_OWNER_ROLE_ID = "1498188043016999012";
 
-// =========================================
+// ============================================
 // GAMEMODES
-// =========================================
+// ============================================
 
 const GAMEMODES = {
 
@@ -99,9 +87,24 @@ const GAMEMODES = {
   }
 };
 
-// =========================================
+// ============================================
+// CLIENT
+// ============================================
+
+const client = new Client({
+
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages
+  ],
+
+  partials: [Partials.Channel]
+});
+
+// ============================================
 // FILES
-// =========================================
+// ============================================
 
 if (!fs.existsSync("./profiles.json")) {
   fs.writeFileSync("./profiles.json", "{}");
@@ -111,16 +114,14 @@ if (!fs.existsSync("./queues.json")) {
   fs.writeFileSync("./queues.json", "{}");
 }
 
-if (!fs.existsSync("./cooldowns.json")) {
-  fs.writeFileSync("./cooldowns.json", "{}");
-}
-
-// =========================================
+// ============================================
 // FUNCTIONS
-// =========================================
+// ============================================
 
 function loadProfiles() {
-  return JSON.parse(fs.readFileSync("./profiles.json"));
+  return JSON.parse(
+    fs.readFileSync("./profiles.json")
+  );
 }
 
 function saveProfiles(data) {
@@ -131,7 +132,9 @@ function saveProfiles(data) {
 }
 
 function loadQueues() {
-  return JSON.parse(fs.readFileSync("./queues.json"));
+  return JSON.parse(
+    fs.readFileSync("./queues.json")
+  );
 }
 
 function saveQueues(data) {
@@ -141,20 +144,9 @@ function saveQueues(data) {
   );
 }
 
-function loadCooldowns() {
-  return JSON.parse(fs.readFileSync("./cooldowns.json"));
-}
-
-function saveCooldowns(data) {
-  fs.writeFileSync(
-    "./cooldowns.json",
-    JSON.stringify(data, null, 2)
-  );
-}
-
-// =========================================
-// SLASH COMMANDS
-// =========================================
+// ============================================
+// COMMANDS
+// ============================================
 
 const commands = [
 
@@ -163,33 +155,15 @@ const commands = [
     .setDescription("Send panel"),
 
   new SlashCommandBuilder()
-    .setName("openqueue")
-    .setDescription("Open queue")
-    .addStringOption(option =>
-      option
-        .setName("gamemode")
-        .setDescription("gamemode")
-        .setRequired(true)
-        .addChoices(
-          { name: "Crystal", value: "crystal" },
-          { name: "Nethpot", value: "nethpot" },
-          { name: "SMP", value: "smp" },
-          { name: "Sword", value: "sword" },
-          { name: "Axe", value: "axe" },
-          { name: "Mace", value: "mace" },
-          { name: "SpearMace", value: "spearmace" }
-        )
-    ),
-
-  new SlashCommandBuilder()
     .setName("test")
     .setDescription("Start test")
     .addStringOption(option =>
       option
         .setName("gamemode")
-        .setDescription("gamemode")
+        .setDescription("Gamemode")
         .setRequired(true)
         .addChoices(
+
           { name: "Crystal", value: "crystal" },
           { name: "Nethpot", value: "nethpot" },
           { name: "SMP", value: "smp" },
@@ -197,24 +171,29 @@ const commands = [
           { name: "Axe", value: "axe" },
           { name: "Mace", value: "mace" },
           { name: "SpearMace", value: "spearmace" }
+
         )
     ),
 
   new SlashCommandBuilder()
     .setName("testdone")
     .setDescription("Finish test")
+
 ];
 
-const rest = new REST({ version: "10" })
-  .setToken(TOKEN);
-
-// =========================================
+// ============================================
 // READY
-// =========================================
+// ============================================
 
 client.once("ready", async () => {
 
   console.log(`${client.user.tag} online`);
+
+  // REGISTER COMMANDS
+
+  const rest = new REST({
+    version: "10"
+  }).setToken(TOKEN);
 
   try {
 
@@ -223,18 +202,19 @@ client.once("ready", async () => {
         CLIENT_ID,
         GUILD_ID
       ),
-      { body: commands }
+      {
+        body: commands
+      }
     );
 
-    console.log("Slash commands loaded");
+    console.log("Commands loaded");
 
   } catch (err) {
+
     console.log(err);
   }
 
-  //
   // AUTO PANEL
-  //
 
   const channel =
     await client.channels.fetch(
@@ -246,13 +226,13 @@ client.once("ready", async () => {
       limit: 10
     });
 
-  const exists =
+  const already =
     messages.find(
       m =>
         m.author.id === client.user.id
     );
 
-  if (!exists) {
+  if (!already) {
 
     const embed =
       new EmbedBuilder()
@@ -267,79 +247,94 @@ client.once("ready", async () => {
 
 `**Step 1: Register Your Profile**
 
-Click the button below to setup your profile.
+Click the button below to register your Minecraft profile.
 
-**Step 2: Get Waitlist Role**
+**Step 2: Select Gamemode**
 
-Select a gamemode below.
+Choose your gamemode to receive the waitlist role automatically.
 
-Each role has a 5-day cooldown.`
+⚠️ Fake information may result in denial.`
 
         );
 
     const row1 =
-      new ActionRowBuilder().addComponents(
+      new ActionRowBuilder()
+        .addComponents(
 
-        new ButtonBuilder()
-          .setCustomId("register")
-          .setLabel(
-            "Register / Update Profile"
-          )
-          .setStyle(ButtonStyle.Success)
+          new ButtonBuilder()
+            .setCustomId("register")
+            .setLabel(
+              "Register / Update Profile"
+            )
+            .setStyle(ButtonStyle.Success)
 
-      );
+        );
 
     const row2 =
-      new ActionRowBuilder().addComponents(
+      new ActionRowBuilder()
+        .addComponents(
 
-        new StringSelectMenuBuilder()
-          .setCustomId("gamemode_select")
-          .setPlaceholder(
-            "Select gamemode"
-          )
-          .addOptions([
-            {
-              label: "Crystal",
-              value: "crystal"
-            },
-            {
-              label: "Nethpot",
-              value: "nethpot"
-            },
-            {
-              label: "SMP",
-              value: "smp"
-            },
-            {
-              label: "Sword",
-              value: "sword"
-            },
-            {
-              label: "Axe",
-              value: "axe"
-            },
-            {
-              label: "Mace",
-              value: "mace"
-            },
-            {
-              label: "SpearMace",
-              value: "spearmace"
-            }
-          ])
+          new StringSelectMenuBuilder()
 
-      );
+            .setCustomId("gamemode")
+
+            .setPlaceholder(
+              "Select Gamemode"
+            )
+
+            .addOptions([
+
+              {
+                label: "Crystal",
+                value: "crystal"
+              },
+
+              {
+                label: "Nethpot",
+                value: "nethpot"
+              },
+
+              {
+                label: "SMP",
+                value: "smp"
+              },
+
+              {
+                label: "Sword",
+                value: "sword"
+              },
+
+              {
+                label: "Axe",
+                value: "axe"
+              },
+
+              {
+                label: "Mace",
+                value: "mace"
+              },
+
+              {
+                label: "SpearMace",
+                value: "spearmace"
+              }
+
+            ])
+
+        );
 
     await channel.send({
+
       embeds: [embed],
+
       components: [row1, row2]
     });
   }
 });
 
-// =========================================
+// ============================================
 // INTERACTIONS
-// =========================================
+// ============================================
 
 client.on(
   "interactionCreate",
@@ -347,9 +342,9 @@ client.on(
 
     try {
 
-      // =====================================
-      // BUTTON REGISTER
-      // =====================================
+      // ======================================
+      // REGISTER BUTTON
+      // ======================================
 
       if (
         interaction.isButton() &&
@@ -358,31 +353,56 @@ client.on(
 
         const modal =
           new ModalBuilder()
-            .setCustomId("profile_modal")
-            .setTitle("Register");
+
+            .setCustomId("register_modal")
+
+            .setTitle(
+              "Register Profile"
+            );
 
         const username =
           new TextInputBuilder()
+
             .setCustomId("username")
-            .setLabel("Minecraft Username")
-            .setStyle(TextInputStyle.Short)
+
+            .setLabel(
+              "Minecraft Username"
+            )
+
+            .setStyle(
+              TextInputStyle.Short
+            )
+
             .setRequired(true);
 
         const region =
           new TextInputBuilder()
+
             .setCustomId("region")
+
             .setLabel("Region")
-            .setStyle(TextInputStyle.Short)
+
+            .setStyle(
+              TextInputStyle.Short
+            )
+
             .setRequired(true);
 
         const youtube =
           new TextInputBuilder()
+
             .setCustomId("youtube")
+
             .setLabel("YouTube")
-            .setStyle(TextInputStyle.Short)
+
+            .setStyle(
+              TextInputStyle.Short
+            )
+
             .setRequired(false);
 
         modal.addComponents(
+
           new ActionRowBuilder()
             .addComponents(username),
 
@@ -391,18 +411,19 @@ client.on(
 
           new ActionRowBuilder()
             .addComponents(youtube)
+
         );
 
         return interaction.showModal(modal);
       }
 
-      // =====================================
+      // ======================================
       // SAVE PROFILE
-      // =====================================
+      // ======================================
 
       if (
         interaction.isModalSubmit() &&
-        interaction.customId === "profile_modal"
+        interaction.customId === "register_modal"
       ) {
 
         const profiles =
@@ -411,13 +432,19 @@ client.on(
         profiles[interaction.user.id] = {
 
           username:
-            interaction.fields.getTextInputValue("username"),
+            interaction.fields.getTextInputValue(
+              "username"
+            ),
 
           region:
-            interaction.fields.getTextInputValue("region"),
+            interaction.fields.getTextInputValue(
+              "region"
+            ),
 
           youtube:
-            interaction.fields.getTextInputValue("youtube")
+            interaction.fields.getTextInputValue(
+              "youtube"
+            ) || "None"
         };
 
         saveProfiles(profiles);
@@ -431,13 +458,13 @@ client.on(
         });
       }
 
-      // =====================================
-      // SELECT GAMEMODE
-      // =====================================
+      // ======================================
+      // GAMEMODE SELECT
+      // ======================================
 
       if (
         interaction.isStringSelectMenu() &&
-        interaction.customId === "gamemode_select"
+        interaction.customId === "gamemode"
       ) {
 
         await interaction.deferReply({
@@ -457,44 +484,41 @@ client.on(
           return interaction.editReply({
 
             content:
-              "❌ Register profile first"
+              "❌ Register your profile first"
           });
         }
 
         const member =
           interaction.member;
 
-        //
         // REMOVE OLD WAITLIST
-        //
 
         for (const gm in GAMEMODES) {
 
-          const role =
+          const oldRole =
             GAMEMODES[gm]
               .waitlistRole;
 
           if (
-            member.roles.cache.has(role)
+            member.roles.cache.has(
+              oldRole
+            )
           ) {
 
-            await member.roles.remove(role)
-              .catch(() => {});
+            await member.roles.remove(
+              oldRole
+            ).catch(() => {});
           }
         }
 
-        //
-        // ADD NEW WAITLIST
-        //
+        // ADD NEW WAITLIST ROLE
 
         await member.roles.add(
           GAMEMODES[gamemode]
             .waitlistRole
         );
 
-        //
-        // QUEUE
-        //
+        // SAVE QUEUE
 
         const queues =
           loadQueues();
@@ -503,9 +527,7 @@ client.on(
           queues[gamemode] = [];
         }
 
-        //
-        // REMOVE FROM OTHER QUEUES
-        //
+        // REMOVE FROM OLD QUEUES
 
         for (const gm in queues) {
 
@@ -516,9 +538,7 @@ client.on(
             );
         }
 
-        //
-        // ADD
-        //
+        // ADD TO NEW QUEUE
 
         queues[gamemode].push(
           interaction.user.id
@@ -533,94 +553,34 @@ client.on(
         });
       }
 
-      // =====================================
+      // ======================================
       // SLASH COMMANDS
-      // =====================================
+      // ======================================
 
-      if (interaction.isChatInputCommand()) {
+      if (
+        interaction.isChatInputCommand()
+      ) {
 
-        // ===================================
+        // ====================================
         // /PANEL
-        // ===================================
+        // ====================================
 
         if (
           interaction.commandName === "panel"
         ) {
 
-          if (
-            !interaction.member.roles.cache.has(
-              CO_OWNER_ROLE_ID
-            )
-          ) {
-
-            return interaction.reply({
-              content:
-                "❌ No permission",
-              ephemeral: true
-            });
-          }
-
           return interaction.reply({
+
             content:
-              "✅ Panel already automatic",
+              "✅ Panel is automatic",
+
             ephemeral: true
           });
         }
 
-        // ===================================
-        // /OPENQUEUE
-        // ===================================
-
-        if (
-          interaction.commandName === "openqueue"
-        ) {
-
-          const gamemode =
-            interaction.options.getString(
-              "gamemode"
-            );
-
-          const queues =
-            loadQueues();
-
-          const users =
-            queues[gamemode] || [];
-
-          let text = "";
-
-          if (users.length === 0) {
-
-            text =
-              "Nobody waiting.";
-
-          } else {
-
-            users.forEach((id, index) => {
-
-              text +=
-                `${index + 1}. <@${id}>\n`;
-            });
-          }
-
-          const embed =
-            new EmbedBuilder()
-
-              .setColor("Green")
-
-              .setTitle(
-                `${gamemode.toUpperCase()} Queue`
-              )
-
-              .setDescription(text);
-
-          return interaction.reply({
-            embeds: [embed]
-          });
-        }
-
-        // ===================================
+        // ====================================
         // /TEST
-        // ===================================
+        // ====================================
 
         if (
           interaction.commandName === "test"
@@ -633,8 +593,10 @@ client.on(
           ) {
 
             return interaction.reply({
+
               content:
                 "❌ Tester only",
+
               ephemeral: true
             });
           }
@@ -653,30 +615,53 @@ client.on(
           ) {
 
             return interaction.reply({
+
               content:
                 "❌ Queue empty",
+
               ephemeral: true
             });
           }
 
+          // GET FIRST USER
+
           const userId =
             queues[gamemode][0];
+
+          // REMOVE USER
 
           queues[gamemode].shift();
 
           saveQueues(queues);
 
+          const member =
+            await interaction.guild.members.fetch(
+              userId
+            );
+
           const profile =
             loadProfiles()[userId];
 
-          const channel =
+          // REMOVE WAITLIST
+
+          await member.roles.remove(
+            GAMEMODES[gamemode]
+              .waitlistRole
+          ).catch(() => {});
+
+          // CREATE TEST CHANNEL ONLY NOW
+
+          const testChannel =
             await interaction.guild.channels.create({
 
               name:
-                `test-${profile.username}`,
+                `test-${member.user.username}`,
 
               type:
                 ChannelType.GuildText,
+
+              parent:
+                TEST_CATEGORY_ID,
 
               permissionOverwrites: [
 
@@ -691,7 +676,7 @@ client.on(
 
                 {
                   id:
-                    userId,
+                    member.id,
 
                   allow: [
                     PermissionsBitField.Flags.ViewChannel,
@@ -708,8 +693,11 @@ client.on(
                     PermissionsBitField.Flags.SendMessages
                   ]
                 }
+
               ]
             });
+
+          // EMBED
 
           const embed =
             new EmbedBuilder()
@@ -723,7 +711,7 @@ client.on(
               .setDescription(
 
 `👤 User
-<@${userId}>
+<@${member.id}>
 
 🎮 Username
 ${profile.username}
@@ -735,23 +723,30 @@ ${profile.region}
 ${gamemode}
 
 📺 YouTube
-${profile.youtube || "None"}`
+${profile.youtube}`
+
               );
 
-          await channel.send({
+          await testChannel.send({
+
+            content:
+              `<@&${TESTER_ROLE_ID}>`,
+
             embeds: [embed]
           });
 
           return interaction.reply({
 
             content:
-              `✅ Test started for <@${userId}>`
+              `✅ Started test for ${member.user.username}`,
+
+            ephemeral: true
           });
         }
 
-        // ===================================
+        // ====================================
         // /TESTDONE
-        // ===================================
+        // ====================================
 
         if (
           interaction.commandName === "testdone"
@@ -761,67 +756,64 @@ ${profile.youtube || "None"}`
             interaction.channel;
 
           if (
-            !channel.name.startsWith("test-")
+            !channel.name.startsWith(
+              "test-"
+            )
           ) {
 
             return interaction.reply({
+
               content:
-                "❌ Use inside test channel",
+                "❌ Use in test channel",
+
               ephemeral: true
             });
           }
-
-          const name =
-            channel.name.replace(
-              "test-",
-              ""
-            );
 
           const members =
             await interaction.guild.members.fetch();
 
-          const member =
+          const target =
             members.find(
               m =>
-                m.user.username === name
+                channel.name ===
+                `test-${m.user.username}`
             );
 
-          if (!member) {
+          if (!target) {
 
             return interaction.reply({
+
               content:
                 "❌ User not found",
+
               ephemeral: true
             });
           }
 
-          //
-          // REMOVE WAITLIST
-          //
+          // GIVE COOLDOWN ROLE
 
           for (const gm in GAMEMODES) {
 
-            const waitlist =
-              GAMEMODES[gm]
-                .waitlistRole;
+            const data =
+              GAMEMODES[gm];
 
             if (
-              member.roles.cache.has(waitlist)
+              target.roles.cache.has(
+                data.role
+              )
             ) {
 
-              await member.roles.remove(waitlist);
-
-              await member.roles.add(
-                GAMEMODES[gm]
-                  .cooldownRole
-              );
+              await target.roles.add(
+                data.cooldownRole
+              ).catch(() => {});
             }
           }
 
           await interaction.reply({
 
             content:
-              "✅ Test completed\n🗑️ Channel deleting in 5 seconds"
+              "🗑️ Closing ticket in 5 seconds..."
           });
 
           setTimeout(async () => {
@@ -843,24 +835,29 @@ ${profile.youtube || "None"}`
       ) {
 
         interaction.editReply({
+
           content:
             "❌ Error"
+
         }).catch(() => {});
 
       } else {
 
         interaction.reply({
+
           content:
             "❌ Error",
+
           ephemeral: true
+
         }).catch(() => {});
       }
     }
   }
 );
 
-// =========================================
+// ============================================
 // LOGIN
-// =========================================
+// ============================================
 
 client.login(TOKEN);
