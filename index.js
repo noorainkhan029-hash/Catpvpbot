@@ -1,78 +1,117 @@
-const fs = require("fs");
-const path = require("path");
-
 const {
-  Client,
-  GatewayIntentBits,
-  Collection,
-  Events
+    Client,
+    GatewayIntentBits,
+    SlashCommandBuilder,
+    Routes,
+    REST,
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    StringSelectMenuBuilder,
+    Events
 } = require("discord.js");
 
+const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio";
+const CLIENT_ID = "1501211350464991363";
+
 const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers
-  ]
+    intents: [GatewayIntentBits.Guilds]
 });
 
-client.commands = new Collection();
+client.once("ready", async () => {
 
-const commandsPath = path.join(__dirname, "commands");
+    console.log(`${client.user.tag} is online.`);
 
-const commandFiles = fs
-  .readdirSync(commandsPath)
-  .filter(file => file.endsWith(".js"));
+    const commands = [
+        new SlashCommandBuilder()
+            .setName("panel")
+            .setDescription("Send testing panel")
+            .toJSON()
+    ];
 
-for (const file of commandFiles) {
+    const rest = new REST({ version: "10" }).setToken(TOKEN);
 
-  const filePath = path.join(commandsPath, file);
+    try {
 
-  const command = require(filePath);
+        await rest.put(
+            Routes.applicationCommands(CLIENT_ID),
+            { body: commands }
+        );
 
-  client.commands.set(command.name, command);
+        console.log("✅ Slash commands registered.");
 
-}
-
-client.once(Events.ClientReady, () => {
-
-  console.log(`${client.user.tag} is online`);
+    } catch (err) {
+        console.log(err);
+    }
 
 });
 
 client.on(Events.InteractionCreate, async interaction => {
 
-  if (!interaction.isChatInputCommand()) return;
+    if (!interaction.isChatInputCommand()) return;
 
-  const command = client.commands.get(interaction.commandName);
+    if (interaction.commandName === "panel") {
 
-  if (!command) return;
+        const embed = new EmbedBuilder()
+            .setColor("Blue")
+            .setTitle("📋 PrimeTiers Testing Network")
+            .setDescription(
+`Welcome to the testing network.
 
-  try {
+✅ Register profile
+✅ Select gamemode
+✅ Wait for tester to open queue`
+            );
 
-    await command.execute(interaction);
+        const row1 = new ActionRowBuilder()
+            .addComponents(
+                new ButtonBuilder()
+                    .setCustomId("register")
+                    .setLabel("Register Profile")
+                    .setStyle(ButtonStyle.Success)
+            );
 
-  } catch (error) {
+        const row2 = new ActionRowBuilder()
+            .addComponents(
+                new StringSelectMenuBuilder()
+                    .setCustomId("gamemode_select")
+                    .setPlaceholder("Select Gamemode")
+                    .addOptions([
+                        {
+                            label: "Sword",
+                            value: "sword"
+                        },
 
-    console.error(error);
+                        {
+                            label: "Axe",
+                            value: "axe"
+                        },
 
-    if (interaction.replied || interaction.deferred) {
+                        {
+                            label: "Crystal",
+                            value: "crystal"
+                        },
 
-      await interaction.followUp({
-        content: "❌ Error while executing command.",
-        ephemeral: true
-      });
+                        {
+                            label: "NetheritePot",
+                            value: "nethpot"
+                        },
 
-    } else {
+                        {
+                            label: "Mace",
+                            value: "mace"
+                        }
+                    ])
+            );
 
-      await interaction.reply({
-        content: "❌ Error while executing command.",
-        ephemeral: true
-      });
+        await interaction.reply({
+            embeds: [embed],
+            components: [row1, row2]
+        });
 
     }
 
-  }
-
 });
 
-client.login("MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio");
+client.login(TOKEN);
