@@ -29,17 +29,21 @@ global.client = client;
 const commandsPath = path.join(__dirname, "commands");
 
 if (fs.existsSync(commandsPath)) {
+
   const commandFiles = fs
     .readdirSync(commandsPath)
     .filter(file => file.endsWith(".js"));
 
   for (const file of commandFiles) {
+
     const filePath = path.join(commandsPath, file);
 
     const command = require(filePath);
 
     if (command.name) {
+
       client.commands.set(command.name, command);
+
       console.log(`✅ Loaded command: ${command.name}`);
     }
   }
@@ -52,11 +56,13 @@ if (fs.existsSync(commandsPath)) {
 const eventsPath = path.join(__dirname, "events");
 
 if (fs.existsSync(eventsPath)) {
+
   const eventFiles = fs
     .readdirSync(eventsPath)
     .filter(file => file.endsWith(".js"));
 
   for (const file of eventFiles) {
+
     const filePath = path.join(eventsPath, file);
 
     const event = require(filePath);
@@ -72,11 +78,36 @@ if (fs.existsSync(eventsPath)) {
 }
 
 /* ===============================
-   BOT READY
+   READY EVENT
 ================================ */
 
 client.once("ready", async () => {
+
   console.log(`✅ Logged in as ${client.user.tag}`);
+
+  const commands = [];
+
+  client.commands.forEach(cmd => {
+
+    commands.push({
+      name: cmd.name,
+      description: cmd.description || "No description"
+    });
+
+  });
+
+  try {
+
+    await client.application.commands.set(commands);
+
+    console.log("✅ Slash commands registered.");
+
+  } catch (err) {
+
+    console.log(err);
+
+  }
+
 });
 
 /* ===============================
