@@ -1,219 +1,250 @@
 const {
-  Client,
-  GatewayIntentBits,
-  REST,
-  Routes,
-  SlashCommandBuilder,
-  EmbedBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  StringSelectMenuBuilder,
-  Events
+    Client,
+    GatewayIntentBits,
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    SlashCommandBuilder,
+    REST,
+    Routes,
+    PermissionsBitField,
+    ChannelType
 } = require("discord.js");
 
-const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME";
-const CLIENT_ID = "1501211350464991363";
+process.on("unhandledRejection", console.error);
+process.on("uncaughtException", console.error);
+
+const TOKEN = process.env.TOKEN || "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME";
+const CLIENT_ID = process.env.CLIENT_ID || "1501211350464991363";
+const GUILD_ID = process.env.GUILD_ID || "1496021582617776128";
 
 const REQUEST_CHANNEL_ID = "1501860819611422801";
 
 const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages
-  ]
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent
+    ]
 });
+
+const queue = [];
+
+const commands = [
+    new SlashCommandBuilder()
+        .setName("panel")
+        .setDescription("Send the tier test panel"),
+
+    new SlashCommandBuilder()
+        .setName("queue")
+        .setDescription("Show current queue"),
+
+    new SlashCommandBuilder()
+        .setName("close")
+        .setDescription("Close the current ticket"),
+
+    new SlashCommandBuilder()
+        .setName("result")
+        .setDescription("Set test result")
+        .addUserOption(option =>
+            option.setName("user")
+                .setDescription("User")
+                .setRequired(true))
+        .addStringOption(option =>
+            option.setName("status")
+                .setDescription("pass or fail")
+                .setRequired(true)
+                .addChoices(
+                    { name: "pass", value: "pass" },
+                    { name: "fail", value: "fail" }
+                ))
+].map(cmd => cmd.toJSON());
+
+const rest = new REST({ version: "10" }).setToken(TOKEN);
+
+(async () => {
+    try {
+        console.log("Registering slash commands...");
+
+        await rest.put(
+            Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+            { body: commands }
+        );
+
+        console.log("Slash commands registered.");
+    } catch (err) {
+        console.error(err);
+    }
+})();
 
 client.once("ready", async () => {
+    console.log(`${client.user.tag} is online!`);
 
-  console.log(`${client.user.tag} is online`);
+    const channel = await client.channels.fetch(REQUEST_CHANNEL_ID);
 
-  /* ================= REGISTER SLASH COMMANDS ================= */
+    if (!channel) return console.log("Request channel not found");
 
-  const commands = [
-    new SlashCommandBuilder()
-      .setName("panel")
-      .setDescription("Send testing panel")
-      .toJSON()
-  ];
-
-  const rest = new REST({ version: "10" }).setToken(TOKEN);
-
-  try {
-
-    await rest.put(
-      Routes.applicationCommands(CLIENT_ID),
-      { body: commands }
-    );
-
-    console.log("✅ Slash commands registered");
-
-  } catch (err) {
-    console.log(err);
-  }
-
-  /* ================= AUTO PANEL ================= */
-
-  const channel =
-    await client.channels.fetch(
-      REQUEST_CHANNEL_ID
-    );
-
-  if (!channel) return;
-
-  const messages =
-    await channel.messages.fetch({
-      limit: 10
-    });
-
-  const alreadyExists =
-    messages.find(
-      m =>
-        m.author.id === client.user.id &&
-        m.embeds.length > 0
-    );
-
-  if (!alreadyExists) {
-
-    const embed =
-      new EmbedBuilder()
+    const embed = new EmbedBuilder()
+        .setTitle("⚔️ Tier Test Registration")
+        .setDescription("Click the button below to register for a test.")
         .setColor("Blue")
-        .setTitle("📋 PrimeTiers Testing Network")
-        .setDescription(
-`✅ Register your profile
+        .setImage("https://i.ibb.co/kVbpSr2f/queue.png");
 
-✅ Select your gamemode
-
-✅ Wait for testers to open queue`
-        );
-
-    const row1 =
-      new ActionRowBuilder()
-        .addComponents(
-
-          new ButtonBuilder()
-            .setCustomId("register")
-            .setLabel("Register Profile")
-            .setStyle(ButtonStyle.Success)
-
-        );
-
-    const row2 =
-      new ActionRowBuilder()
-        .addComponents(
-
-          new StringSelectMenuBuilder()
-            .setCustomId("gamemode_select")
-            .setPlaceholder("Select Gamemode")
-            .addOptions([
-              {
-                label: "Sword",
-                value: "sword"
-              },
-
-              {
-                label: "Axe",
-                value: "axe"
-              },
-
-              {
-                label: "Crystal",
-                value: "crystal"
-              },
-
-              {
-                label: "NetheritePot",
-                value: "nethpot"
-              },
-
-              {
-                label: "Mace",
-                value: "mace"
-              }
-            ])
-
-        );
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setCustomId("register_test")
+            .setLabel("Register")
+            .setStyle(ButtonStyle.Primary)
+    );
 
     await channel.send({
-      embeds: [embed],
-      components: [row1, row2]
+        embeds: [embed],
+        components: [row]
     });
 
-  }
-
+    console.log("Register panel sent automatically");
 });
 
-client.on(Events.InteractionCreate, async interaction => {
+client.on("interactionCreate", async interaction => {
 
-  /* ================= /PANEL ================= */
+    if (interaction.isChatInputCommand()) {
 
-  if (
-    interaction.isChatInputCommand()
-  ) {
+        if (interaction.commandName === "panel") {
 
-    if (
-      interaction.commandName === "panel"
-    ) {
+            const embed = new EmbedBuilder()
+                .setTitle("⚔️ Tier Test Registration")
+                .setDescription("Click the button below to register for a test.")
+                .setColor("Blue")
+                .setImage("https://i.ibb.co/kVbpSr2f/queue.png");
 
-      const embed =
-        new EmbedBuilder()
-          .setColor("Blue")
-          .setTitle("📋 PrimeTiers Queue Panel")
-          .setDescription(
-`✅ Testing panel working properly.`
-          );
+            const row = new ActionRowBuilder().addComponents(
+                new ButtonBuilder()
+                    .setCustomId("register_test")
+                    .setLabel("Register")
+                    .setStyle(ButtonStyle.Primary)
+            );
 
-      await interaction.reply({
-        embeds: [embed]
-      });
+            await interaction.channel.send({
+                embeds: [embed],
+                components: [row]
+            });
 
+            await interaction.reply({
+                content: "Panel sent!",
+                ephemeral: true
+            });
+        }
+
+        if (interaction.commandName === "queue") {
+
+            if (queue.length === 0) {
+                return interaction.reply("Queue is empty.");
+            }
+
+            const list = queue.map((u, i) =>
+                `${i + 1}. <@${u.id}>`
+            ).join("\n");
+
+            const embed = new EmbedBuilder()
+                .setTitle("📋 Current Queue")
+                .setDescription(list)
+                .setColor("Green");
+
+            await interaction.reply({
+                embeds: [embed]
+            });
+        }
+
+        if (interaction.commandName === "close") {
+
+            await interaction.reply("Closing channel...");
+
+            setTimeout(() => {
+                interaction.channel.delete().catch(console.error);
+            }, 3000);
+        }
+
+        if (interaction.commandName === "result") {
+
+            const user = interaction.options.getUser("user");
+            const status = interaction.options.getString("status");
+
+            const embed = new EmbedBuilder()
+                .setTitle("📝 Test Result")
+                .setDescription(`${user} has **${status.toUpperCase()}ED** the test.`)
+                .setColor(status === "pass" ? "Green" : "Red");
+
+            await interaction.reply({
+                embeds: [embed]
+            });
+        }
     }
 
-  }
+    if (interaction.isButton()) {
 
-  /* ================= BUTTON TEST ================= */
+        if (interaction.customId === "register_test") {
 
-  if (
-    interaction.isButton()
-  ) {
+            if (queue.find(u => u.id === interaction.user.id)) {
+                return interaction.reply({
+                    content: "You are already in queue.",
+                    ephemeral: true
+                });
+            }
 
-    if (
-      interaction.customId === "register"
-    ) {
+            queue.push(interaction.user);
 
-      await interaction.reply({
-        content:
-          "✅ Register button works.",
-        ephemeral: true
-      });
+            const channel = await interaction.guild.channels.create({
+                name: `test-${interaction.user.username}`,
+                type: ChannelType.GuildText,
+                permissionOverwrites: [
+                    {
+                        id: interaction.guild.id,
+                        deny: [PermissionsBitField.Flags.ViewChannel]
+                    },
+                    {
+                        id: interaction.user.id,
+                        allow: [
+                            PermissionsBitField.Flags.ViewChannel,
+                            PermissionsBitField.Flags.SendMessages
+                        ]
+                    }
+                ]
+            });
 
+            const embed = new EmbedBuilder()
+                .setTitle("🎮 Tier Test Ticket")
+                .setDescription(`Welcome ${interaction.user}\nStaff will test you soon.`)
+                .setColor("Blue");
+
+            const row = new ActionRowBuilder().addComponents(
+                new ButtonBuilder()
+                    .setCustomId("close_ticket")
+                    .setLabel("Close Ticket")
+                    .setStyle(ButtonStyle.Danger)
+            );
+
+            await channel.send({
+                content: `${interaction.user}`,
+                embeds: [embed],
+                components: [row]
+            });
+
+            await interaction.reply({
+                content: `You have been added to queue.\nTicket: ${channel}`,
+                ephemeral: true
+            });
+        }
+
+        if (interaction.customId === "close_ticket") {
+
+            await interaction.reply("Closing ticket...");
+
+            setTimeout(() => {
+                interaction.channel.delete().catch(console.error);
+            }, 3000);
+        }
     }
-
-  }
-
-  /* ================= MENU TEST ================= */
-
-  if (
-    interaction.isStringSelectMenu()
-  ) {
-
-    if (
-      interaction.customId === "gamemode_select"
-    ) {
-
-      const selected =
-        interaction.values[0];
-
-      await interaction.reply({
-        content:
-          `✅ Selected gamemode: ${selected}`,
-        ephemeral: true
-      });
-
-    }
-
-  }
-
 });
 
-client.login(MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME);
+client.login(TOKEN);
