@@ -19,62 +19,69 @@ const fs = require("fs");
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages
   ],
   partials: [Partials.Channel]
 });
 
+/*━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CONFIG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━*/
+
 const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio";
 
-/*━━━━━━━━━━━━━━━━━━
-CONFIG
-━━━━━━━━━━━━━━━━━━*/
-
+const TESTER_ROLE_ID = "1501510241928609863";
+const TEST_CATEGORY_ID = "1502168943585132605";
 const REQUEST_CHANNEL_ID = "1501860819611422801";
-const TEST_CATEGORY_ID = "1501882687286280323";
 
-const TESTER_ROLE_ID = "1501876278536573108";
-
-const GAME_MODES = {
+const MODES = {
   crystal: {
     role: "1501872130953052331",
+    channel: "1501875818224423093",
     cooldown: "1501882727702728734"
   },
 
   nethpot: {
     role: "1501876278536573108",
+    channel: "1501875903846682634",
     cooldown: "1501883072654737408"
   },
 
   smp: {
     role: "1501876369477472439",
+    channel: "1501876179043483648",
     cooldown: "1501882937153421332"
   },
 
   sword: {
     role: "1501876660272631889",
+    channel: "1501876088605773934",
     cooldown: "1501883230259773551"
   },
 
   axe: {
     role: "1501876832440422564",
+    channel: "1501875962655146014",
     cooldown: "1501883315223924846"
   },
 
   mace: {
     role: "1501876948975095852",
+    channel: "1501876037443911800",
     cooldown: "1501882427046629566"
   },
 
   spearmace: {
     role: "1501877128155631646",
+    channel: "1501878748285239346",
     cooldown: "1501883162912096326"
   }
 };
 
-/*━━━━━━━━━━━━━━━━━━
+/*━━━━━━━━━━━━━━━━━━━━━━━━━━━
 DATABASE
-━━━━━━━━━━━━━━━━━━*/
+━━━━━━━━━━━━━━━━━━━━━━━━━━━*/
 
 function load(file) {
   if (!fs.existsSync(file)) {
@@ -85,122 +92,205 @@ function load(file) {
 }
 
 function save(file, data) {
-  fs.writeFileSync(
-    file,
-    JSON.stringify(data, null, 2)
-  );
+  fs.writeFileSync(file, JSON.stringify(data, null, 2));
 }
 
-let profiles = load("./profile.json");
+let profiles = load("./profiles.json");
 let queues = load("./queues.json");
+let queueMessages = load("./queueMessages.json");
 let activeTests = load("./activeTests.json");
 
-/*━━━━━━━━━━━━━━━━━━
+/*━━━━━━━━━━━━━━━━━━━━━━━━━━━
 READY
-━━━━━━━━━━━━━━━━━━*/
+━━━━━━━━━━━━━━━━━━━━━━━━━━━*/
 
 client.once("ready", async () => {
 
   console.log(`${client.user.tag} online`);
 
-  const channel =
+  const requestChannel =
     await client.channels.fetch(
       REQUEST_CHANNEL_ID
     );
 
-  if (!channel) return;
-
   const messages =
-    await channel.messages.fetch({
-      limit: 20
+    await requestChannel.messages.fetch({
+      limit: 10
     });
 
-  const alreadyExists =
+  const existing =
     messages.find(
       m =>
         m.author.id === client.user.id &&
         m.embeds.length > 0 &&
         m.embeds[0].title?.includes(
-          "PrimeTiers"
+          "PrimeTiers Testing"
         )
     );
 
-  if (alreadyExists) return;
+  if (!existing) {
 
-  const embed = new EmbedBuilder()
-    .setColor("#5865F2")
-    .setTitle(
-      "📋 PrimeTiers Testing Waitlist & Roles"
-    )
-    .setDescription(
+    const embed = new EmbedBuilder()
+      .setColor("#5865F2")
+      .setTitle(
+        "📋 PrimeTiers Testing Waitlist"
+      )
+      .setDescription(
 `**Step 1:** Register profile
 
-**Step 2:** Select gamemode
+**Step 2:** Wait for tester to open queue
 
-You will receive waitlist role.
+**Step 3:** Join queue from waitlist channels`
+      );
 
-Tester opens queue manually.`
-    );
+    const row =
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId("register")
+          .setLabel(
+            "Register / Update Profile"
+          )
+          .setStyle(ButtonStyle.Success)
+      );
 
-  const row1 =
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId("register")
-        .setLabel(
-          "Register / Update Profile"
-        )
-        .setStyle(ButtonStyle.Success)
-    );
+    await requestChannel.send({
+      embeds: [embed],
+      components: [row]
+    });
 
-  const row2 =
-    new ActionRowBuilder().addComponents(
-      new StringSelectMenuBuilder()
-        .setCustomId("select_mode")
-        .setPlaceholder(
-          "Select gamemode"
-        )
-        .addOptions([
-          {
-            label: "Crystal",
-            value: "crystal"
-          },
-          {
-            label: "NethPot",
-            value: "nethpot"
-          },
-          {
-            label: "SMP",
-            value: "smp"
-          },
-          {
-            label: "Sword",
-            value: "sword"
-          },
-          {
-            label: "Axe",
-            value: "axe"
-          },
-          {
-            label: "Mace",
-            value: "mace"
-          },
-          {
-            label: "SpearMace",
-            value: "spearmace"
-          }
-        ])
-    );
-
-  await channel.send({
-    embeds: [embed],
-    components: [row1, row2]
-  });
+  }
 
 });
 
-/*━━━━━━━━━━━━━━━━━━
+/*━━━━━━━━━━━━━━━━━━━━━━━━━━━
+QUEUE EMBED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━*/
+
+async function updateQueueMessage(
+  guild,
+  mode,
+  testerId
+) {
+
+  const modeData = MODES[mode];
+
+  const channel =
+    await guild.channels.fetch(
+      modeData.channel
+    );
+
+  if (!queues[mode]) {
+    queues[mode] = [];
+  }
+
+  let list = "No players in queue.";
+
+  if (queues[mode].length > 0) {
+
+    list = queues[mode]
+      .map(
+        (id, i) =>
+          `${i + 1}. <@${id}>`
+      )
+      .join("\n");
+
+  }
+
+  const embed = new EmbedBuilder()
+    .setColor("#00ff99")
+    .setTitle(
+      `✅ ${mode} Tester Available!`
+    )
+    .setDescription(
+`The queue is now open and updates in real-time.
+
+📋 **Queue**
+${list}
+
+🧑‍💻 **Active Tester**
+<@${testerId}>
+
+🕒 **Last Refresh**
+<t:${Math.floor(Date.now()/1000)}:T>`
+    );
+
+  const row =
+    new ActionRowBuilder().addComponents(
+
+      new ButtonBuilder()
+        .setCustomId(`join_${mode}`)
+        .setLabel("Join")
+        .setStyle(ButtonStyle.Success),
+
+      new ButtonBuilder()
+        .setCustomId(`leave_${mode}`)
+        .setLabel("Leave")
+        .setStyle(ButtonStyle.Secondary),
+
+      new ButtonBuilder()
+        .setCustomId(`next_${mode}`)
+        .setLabel("Next")
+        .setStyle(ButtonStyle.Primary),
+
+      new ButtonBuilder()
+        .setCustomId(`close_${mode}`)
+        .setLabel("Close")
+        .setStyle(ButtonStyle.Danger)
+    );
+
+  if (!queueMessages[mode]) {
+
+    const msg =
+      await channel.send({
+        embeds: [embed],
+        components: [row]
+      });
+
+    queueMessages[mode] = msg.id;
+
+    save(
+      "./queueMessages.json",
+      queueMessages
+    );
+
+  } else {
+
+    try {
+
+      const msg =
+        await channel.messages.fetch(
+          queueMessages[mode]
+        );
+
+      await msg.edit({
+        embeds: [embed],
+        components: [row]
+      });
+
+    } catch {
+
+      const msg =
+        await channel.send({
+          embeds: [embed],
+          components: [row]
+        });
+
+      queueMessages[mode] = msg.id;
+
+      save(
+        "./queueMessages.json",
+        queueMessages
+      );
+
+    }
+
+  }
+
+}
+
+/*━━━━━━━━━━━━━━━━━━━━━━━━━━━
 INTERACTIONS
-━━━━━━━━━━━━━━━━━━*/
+━━━━━━━━━━━━━━━━━━━━━━━━━━━*/
 
 client.on(
   "interactionCreate",
@@ -213,6 +303,15 @@ client.on(
       interaction.customId ===
         "register"
     ) {
+
+      const embed = new EmbedBuilder()
+        .setColor("#5865F2")
+        .setTitle(
+          "📝 Profile Registration"
+        )
+        .setDescription(
+          "Select account type."
+        );
 
       const row =
         new ActionRowBuilder().addComponents(
@@ -228,23 +327,12 @@ client.on(
                 label: "Premium",
                 value: "premium"
               },
-
               {
                 label: "Cracked",
                 value: "cracked"
               }
             ])
         );
-
-      const embed =
-        new EmbedBuilder()
-          .setColor("#5865F2")
-          .setTitle(
-            "📝 Profile Registration"
-          )
-          .setDescription(
-            "Select account type."
-          );
 
       return interaction.reply({
         embeds: [embed],
@@ -265,7 +353,7 @@ client.on(
       const modal =
         new ModalBuilder()
           .setCustomId(
-            "register_modal"
+            `register_${interaction.values[0]}`
           )
           .setTitle(
             "Profile Registration"
@@ -298,8 +386,9 @@ client.on(
 
     if (
       interaction.isModalSubmit() &&
-      interaction.customId ===
-        "register_modal"
+      interaction.customId.startsWith(
+        "register_"
+      )
     ) {
 
       profiles[interaction.user.id] = {
@@ -309,7 +398,10 @@ client.on(
           )
       };
 
-      save("./profile.json", profiles);
+      save(
+        "./profiles.json",
+        profiles
+      );
 
       return interaction.reply({
         content:
@@ -319,21 +411,23 @@ client.on(
 
     }
 
-    /*━━━━━━━━ SELECT MODE ━━━━━━━━*/
+    /*━━━━━━━━ JOIN ━━━━━━━━*/
 
     if (
-      interaction.isStringSelectMenu() &&
-      interaction.customId ===
-        "select_mode"
+      interaction.isButton() &&
+      interaction.customId.startsWith(
+        "join_"
+      )
     ) {
 
       const mode =
-        interaction.values[0];
+        interaction.customId.split(
+          "_"
+        )[1];
 
-      const profile =
-        profiles[interaction.user.id];
-
-      if (!profile) {
+      if (
+        !profiles[interaction.user.id]
+      ) {
 
         return interaction.reply({
           content:
@@ -350,120 +444,17 @@ client.on(
 
       if (
         member.roles.cache.has(
-          GAME_MODES[mode].role
+          MODES[mode].cooldown
         )
       ) {
 
         return interaction.reply({
           content:
-            `⏳ You already received the waitlist role.`,
+            "⏳ You are on cooldown.",
           ephemeral: true
         });
 
       }
-
-      await member.roles.add(
-        GAME_MODES[mode].role
-      );
-
-      return interaction.reply({
-        content:
-          `✅ You received the ${mode} waitlist role.`,
-        ephemeral: true
-      });
-
-    }
-
-    /*━━━━━━━━ OPEN QUEUE ━━━━━━━━*/
-
-    if (
-      interaction.isChatInputCommand() &&
-      interaction.commandName ===
-        "openqueue"
-    ) {
-
-      if (
-        !interaction.member.roles.cache.has(
-          TESTER_ROLE_ID
-        )
-      ) {
-
-        return interaction.reply({
-          content:
-            "❌ Tester only.",
-          ephemeral: true
-        });
-
-      }
-
-      const mode =
-        interaction.options.getString(
-          "mode"
-        );
-
-      const embed =
-        new EmbedBuilder()
-          .setColor("#00ff99")
-          .setTitle(
-            `📋 ${mode} Queue Opened`
-          )
-          .setDescription(
-`Click Join Queue to enter queue.
-
-Current Queue Size: ${
-  queues[mode]
-    ? queues[mode].length
-    : 0
-}`
-          );
-
-      const row =
-        new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId(
-              `join_${mode}`
-            )
-            .setLabel("Join Queue")
-            .setStyle(
-              ButtonStyle.Success
-            ),
-
-          new ButtonBuilder()
-            .setCustomId(
-              `next_${mode}`
-            )
-            .setLabel("Next")
-            .setStyle(
-              ButtonStyle.Primary
-            )
-        );
-
-      await interaction.channel.send({
-        embeds: [embed],
-        components: [row]
-      });
-
-      return interaction.reply({
-        content:
-          `✅ ${mode} queue opened.`,
-        ephemeral: true
-      });
-
-    }
-
-    /*━━━━━━━━ JOIN QUEUE ━━━━━━━━*/
-
-    if (
-      interaction.isButton() &&
-      interaction.customId.startsWith(
-        "join_"
-      )
-    ) {
-
-      const mode =
-        interaction.customId.split(
-          "_"
-        )[1];
 
       if (!queues[mode]) {
         queues[mode] = [];
@@ -489,9 +480,56 @@ Current Queue Size: ${
 
       save("./queues.json", queues);
 
+      await updateQueueMessage(
+        interaction.guild,
+        mode,
+        TESTER_ROLE_ID
+      );
+
       return interaction.reply({
         content:
           `✅ Joined ${mode} queue.\n📍 Position: #${queues[mode].length}`,
+        ephemeral: true
+      });
+
+    }
+
+    /*━━━━━━━━ LEAVE ━━━━━━━━*/
+
+    if (
+      interaction.isButton() &&
+      interaction.customId.startsWith(
+        "leave_"
+      )
+    ) {
+
+      const mode =
+        interaction.customId.split(
+          "_"
+        )[1];
+
+      if (!queues[mode]) {
+        queues[mode] = [];
+      }
+
+      queues[mode] =
+        queues[mode].filter(
+          id =>
+            id !==
+            interaction.user.id
+        );
+
+      save("./queues.json", queues);
+
+      await updateQueueMessage(
+        interaction.guild,
+        mode,
+        TESTER_ROLE_ID
+      );
+
+      return interaction.reply({
+        content:
+          "❌ Left queue.",
         ephemeral: true
       });
 
@@ -505,6 +543,20 @@ Current Queue Size: ${
         "next_"
       )
     ) {
+
+      if (
+        !interaction.member.roles.cache.has(
+          TESTER_ROLE_ID
+        )
+      ) {
+
+        return interaction.reply({
+          content:
+            "❌ Tester only.",
+          ephemeral: true
+        });
+
+      }
 
       const mode =
         interaction.customId.split(
@@ -525,9 +577,7 @@ Current Queue Size: ${
       }
 
       const userId =
-        queues[mode][0];
-
-      queues[mode].shift();
+        queues[mode].shift();
 
       save("./queues.json", queues);
 
@@ -535,9 +585,6 @@ Current Queue Size: ${
         await client.users.fetch(
           userId
         );
-
-      const profile =
-        profiles[userId];
 
       const channel =
         await interaction.guild.channels.create({
@@ -586,8 +633,8 @@ Current Queue Size: ${
         });
 
       activeTests[userId] = {
-        channel: channel.id,
-        mode
+        mode,
+        channel: channel.id
       };
 
       save(
@@ -606,40 +653,35 @@ Current Queue Size: ${
               name: "👤 User",
               value: `<@${userId}>`
             },
-
             {
-              name: "🎮 Username",
+              name:
+                "🎮 Username",
               value:
-                profile.ign
+                profiles[userId]
+                  .ign
             },
-
             {
-              name: "⚔ Gamemode",
+              name:
+                "⚔ Gamemode",
               value: mode
             }
           );
 
-      const row =
-        new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId(
-              `close_${userId}`
-            )
-            .setLabel("Close")
-            .setStyle(
-              ButtonStyle.Danger
-            )
-        );
-
       await channel.send({
-        content: `<@${userId}>`,
-        embeds: [embed],
-        components: [row]
+        content:
+          `<@&${TESTER_ROLE_ID}>`,
+        embeds: [embed]
       });
+
+      await updateQueueMessage(
+        interaction.guild,
+        mode,
+        interaction.user.id
+      );
 
       return interaction.reply({
         content:
-          `✅ Sent ${user.username} for testing.`,
+          `✅ ${user.username} moved to test.`,
         ephemeral: true
       });
 
@@ -654,112 +696,70 @@ Current Queue Size: ${
       )
     ) {
 
-      const userId =
+      if (
+        !interaction.member.roles.cache.has(
+          TESTER_ROLE_ID
+        )
+      ) {
+
+        return interaction.reply({
+          content:
+            "❌ Tester only.",
+          ephemeral: true
+        });
+
+      }
+
+      const mode =
         interaction.customId.split(
           "_"
         )[1];
 
-      const data =
-        activeTests[userId];
-
-      if (!data) return;
-
-      const member =
-        await interaction.guild.members.fetch(
-          userId
+      const channel =
+        await interaction.guild.channels.fetch(
+          MODES[mode].channel
         );
 
-      await member.roles.add(
-        GAME_MODES[data.mode]
-          .cooldown
-      );
+      const msg =
+        await channel.messages.fetch(
+          queueMessages[mode]
+        );
 
-      delete activeTests[userId];
+      const embed =
+        new EmbedBuilder()
+          .setColor("#ff0000")
+          .setTitle(
+            `🔒 ${mode} Queue Closed`
+          )
+          .setDescription(
+            "This testing session has ended."
+          );
+
+      await msg.edit({
+        embeds: [embed],
+        components: []
+      });
+
+      delete queueMessages[mode];
 
       save(
-        "./activeTests.json",
-        activeTests
+        "./queueMessages.json",
+        queueMessages
       );
 
-      return interaction.channel.delete();
+      return interaction.reply({
+        content:
+          "✅ Queue closed.",
+        ephemeral: true
+      });
 
     }
 
   }
 );
 
-/*━━━━━━━━━━━━━━━━━━
-SLASH COMMANDS
-━━━━━━━━━━━━━━━━━━*/
-
-client.on("ready", async () => {
-
-  await client.application.commands.set([
-    {
-      name: "openqueue",
-      description:
-        "Open a queue",
-
-      options: [
-        {
-          name: "mode",
-          description:
-            "Gamemode",
-
-          type: 3,
-
-          required: true,
-
-          choices: [
-            {
-              name: "crystal",
-              value: "crystal"
-            },
-
-            {
-              name: "nethpot",
-              value: "nethpot"
-            },
-
-            {
-              name: "smp",
-              value: "smp"
-            },
-
-            {
-              name: "sword",
-              value: "sword"
-            },
-
-            {
-              name: "axe",
-              value: "axe"
-            },
-
-            {
-              name: "mace",
-              value: "mace"
-            },
-
-            {
-              name: "spearmace",
-              value:
-                "spearmace"
-            }
-          ]
-        }
-      ]
-    }
-  ]);
-
-  console.log(
-    "✅ Slash commands registered."
-  );
-
-});
-
-/*━━━━━━━━━━━━━━━━━━
+/*━━━━━━━━━━━━━━━━━━━━━━━━━━━
 LOGIN
-━━━━━━━━━━━━━━━━━━*/
+━━━━━━━━━━━━━━━━━━━━━━━━━━━*/
 
 client.login(TOKEN);
