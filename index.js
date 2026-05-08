@@ -1,117 +1,265 @@
-const fs = require("fs");
-const path = require("path");
-
 const {
   Client,
   GatewayIntentBits,
-  Collection,
-  Partials
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  Events
 } = require("discord.js");
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.MessageContent
-  ],
-  partials: [Partials.Channel]
+    GatewayIntentBits.GuildMembers
+  ]
 });
 
-client.commands = new Collection();
+const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.GeqaLU.QFIcKcPRgvIoz68qsW4ddarEm6VoPPmx93Zmio";
 
-global.client = client;
+const TESTER_ROLE_ID = "1501510241928609863";
 
-/* ===============================
-   LOAD COMMANDS
-================================ */
+const QUEUES = {
+  nethpot: {
+    channelId: "1501875903846682634",
+    roleId: "1501876278536573108",
+    name: "Neth Pot"
+  },
 
-const commandsPath = path.join(__dirname, "commands");
+  smp: {
+    channelId: "1501876179043483648",
+    roleId: "1501876369477472439",
+    name: "SMP"
+  },
 
-if (fs.existsSync(commandsPath)) {
+  sword: {
+    channelId: "1501876088605773934",
+    roleId: "1501876660272631889",
+    name: "Sword"
+  },
 
-  const commandFiles = fs
-    .readdirSync(commandsPath)
-    .filter(file => file.endsWith(".js"));
+  axe: {
+    channelId: "1501875962655146014",
+    roleId: "1501876832440422564",
+    name: "Axe"
+  },
 
-  for (const file of commandFiles) {
+  mace: {
+    channelId: "1501876037443911800",
+    roleId: "1501876948975095852",
+    name: "Mace"
+  },
 
-    const filePath = path.join(commandsPath, file);
-
-    const command = require(filePath);
-
-    if (command.name) {
-
-      client.commands.set(command.name, command);
-
-      console.log(`✅ Loaded command: ${command.name}`);
-    }
+  spearmace: {
+    channelId: "1501878748285239346",
+    roleId: "1501877128155631646",
+    name: "Spear & Mace"
   }
+};
+
+const queueData = {};
+
+for (const key in QUEUES) {
+  queueData[key] = {
+    players: [],
+    messageId: null,
+    open: false,
+    tester: null
+  };
 }
 
-/* ===============================
-   LOAD EVENTS
-================================ */
+client.once(Events.ClientReady, async () => {
+  console.log(`${client.user.tag} is online`);
 
-const eventsPath = path.join(__dirname, "events");
+  for (const key in QUEUES) {
+    const queue = QUEUES[key];
 
-if (fs.existsSync(eventsPath)) {
+    const channel = await client.channels.fetch(queue.channelId).catch(() => null);
 
-  const eventFiles = fs
-    .readdirSync(eventsPath)
-    .filter(file => file.endsWith(".js"));
+    if (!channel) continue;
 
-  for (const file of eventFiles) {
+    const embed = new EmbedBuilder()
+      .setColor("#57F287")
+      .setTitle(`✅ ${queue.name} Tester Available!`)
+      .setDescription(
+        `The queue is now open and updates in real-time.\n\n📋 **Queue**\nNo players yet.\n\n🧑‍💻 **Active Tester**\nNone`
+      );
 
-    const filePath = path.join(eventsPath, file);
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`join_${key}`)
+        .setLabel("Join")
+        .setStyle(ButtonStyle.Success),
 
-    const event = require(filePath);
+      new ButtonBuilder()
+        .setCustomId(`leave_${key}`)
+        .setLabel("Leave")
+        .setStyle(ButtonStyle.Secondary),
 
-    if (event.once) {
-      client.once(event.name, (...args) => event.execute(...args));
-    } else {
-      client.on(event.name, (...args) => event.execute(...args));
-    }
+      new ButtonBuilder()
+        .setCustomId(`next_${key}`)
+        .setLabel("Next")
+        .setStyle(ButtonStyle.Primary),
 
-    console.log(`📌 Loaded event: ${event.name}`);
-  }
-}
+      new ButtonBuilder()
+        .setCustomId(`close_${key}`)
+        .setLabel("Close")
+        .setStyle(ButtonStyle.Danger)
+    );
 
-/* ===============================
-   READY EVENT
-================================ */
-
-client.once("ready", async () => {
-
-  console.log(`✅ Logged in as ${client.user.tag}`);
-
-  const commands = [];
-
-  client.commands.forEach(cmd => {
-
-    commands.push({
-      name: cmd.name,
-      description: cmd.description || "No description"
+    const message = await channel.send({
+      embeds: [embed],
+      components: [row]
     });
 
-  });
-
-  try {
-
-    await client.application.commands.set(commands);
-
-    console.log("✅ Slash commands registered.");
-
-  } catch (err) {
-
-    console.log(err);
-
+    queueData[key].messageId = message.id;
+    queueData[key].open = true;
   }
-
 });
 
-/* ===============================
-   LOGIN
-================================ */
+client.on(Events.InteractionCreate, async interaction => {
+  if (!interaction.isButton()) return;
 
-client.login("1501211350464991363");
+  const [action, type] = interaction.customId.split("_");
+
+  if (!queueData[type]) return;
+
+  const queue = queueData[type];
+  const config = QUEUES[type];
+
+  const member = interaction.member;
+
+  const isTester = member.roles.cache.has(TESTER_ROLE_ID);
+
+  if (action === "join") {
+    if (queue.players.includes(member.id)) {
+      return interaction.reply({
+        content: "❌ You are already in queue.",
+        ephemeral: true
+      });
+    }
+
+    queue.players.push(member.id);
+
+    await member.roles.add(config.roleId).catch(() => {});
+
+    updateQueue(type);
+
+    return interaction.reply({
+      content: `✅ Joined ${config.name} queue.`,
+      ephemeral: true
+    });
+  }
+
+  if (action === "leave") {
+    queue.players = queue.players.filter(id => id !== member.id);
+
+    await member.roles.remove(config.roleId).catch(() => {});
+
+    updateQueue(type);
+
+    return interaction.reply({
+      content: `📤 Left ${config.name} queue.`,
+      ephemeral: true
+    });
+  }
+
+  if (action === "next") {
+    if (!isTester) {
+      return interaction.reply({
+        content: "❌ Only testers can use this.",
+        ephemeral: true
+      });
+    }
+
+    if (queue.players.length === 0) {
+      return interaction.reply({
+        content: "❌ Queue empty.",
+        ephemeral: true
+      });
+    }
+
+    const removed = queue.players.shift();
+
+    const guildMember = await interaction.guild.members.fetch(removed).catch(() => null);
+
+    if (guildMember) {
+      await guildMember.roles.remove(config.roleId).catch(() => {});
+    }
+
+    queue.tester = member.id;
+
+    updateQueue(type);
+
+    return interaction.reply({
+      content: "⏭️ Moved to next player.",
+      ephemeral: true
+    });
+  }
+
+  if (action === "close") {
+    if (!isTester) {
+      return interaction.reply({
+        content: "❌ Only testers can close queue.",
+        ephemeral: true
+      });
+    }
+
+    queue.open = false;
+    queue.players = [];
+
+    const channel = await client.channels.fetch(config.channelId);
+
+    const msg = await channel.messages.fetch(queue.messageId);
+
+    const closedEmbed = new EmbedBuilder()
+      .setColor("#ED4245")
+      .setTitle(`🔒 ${config.name} Queue Closed`)
+      .setDescription(
+        `This testing session has ended.\n\nThank you for testing!`
+      );
+
+    await msg.edit({
+      embeds: [closedEmbed],
+      components: []
+    });
+
+    return interaction.reply({
+      content: "🔒 Queue closed.",
+      ephemeral: true
+    });
+  }
+});
+
+async function updateQueue(type) {
+  const queue = queueData[type];
+  const config = QUEUES[type];
+
+  const channel = await client.channels.fetch(config.channelId).catch(() => null);
+
+  if (!channel) return;
+
+  const message = await channel.messages.fetch(queue.messageId).catch(() => null);
+
+  if (!message) return;
+
+  const queueList =
+    queue.players.length > 0
+      ? queue.players
+          .map((id, index) => `${index + 1}. <@${id}>`)
+          .join("\n")
+      : "No players yet.";
+
+  const embed = new EmbedBuilder()
+    .setColor("#57F287")
+    .setTitle(`✅ ${config.name} Tester Available!`)
+    .setDescription(
+      `The queue is now open and updates in real-time.\n\n📋 **Queue**\n${queueList}\n\n🧑‍💻 **Active Tester**\n${queue.tester ? `<@${queue.tester}>` : "None"}`
+    );
+
+  await message.edit({
+    embeds: [embed]
+  });
+}
+
+client.login(TOKEN);
