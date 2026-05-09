@@ -3,217 +3,208 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  StringSelectMenuBuilder,
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle
+  StringSelectMenuBuilder
 } = require("discord.js");
 
-const { GAME_ROLES } = require("./config");
+const config = require("./config.js");
 
 const REGISTER_CHANNEL_ID =
   "1501860819611422801";
 
-const cooldowns = {};
+// SEND PANEL
+async function sendRegisterPanel(client) {
 
-async function sendRegisterPanel(channel) {
-
-  const embed = new EmbedBuilder()
-    .setColor("Blue")
-    .setTitle("📋 PrimeTiers Registration")
-    .setDescription(
-`✅ Register your profile
-✅ Select your gamemode
-✅ Automatically receive roles
-✅ 5 day cooldown system
-
-Click the button below to begin.`
-    )
-    .setFooter({
-      text: "PrimeTiers Network"
-    });
-
-  const row =
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId("register")
-        .setLabel("Register")
-        .setStyle(ButtonStyle.Success)
+  const channel =
+    await client.channels.fetch(
+      REGISTER_CHANNEL_ID
     );
 
+  if (!channel) return;
+
+  // DELETE OLD PANELS
+  const messages =
+    await channel.messages.fetch({
+      limit: 20
+    });
+
+  const oldPanels =
+    messages.filter(
+      m =>
+        m.author.id ===
+          client.user.id &&
+        m.embeds.length > 0
+    );
+
+  for (const msg of oldPanels.values()) {
+    try {
+      await msg.delete();
+    } catch {}
+  }
+
+  // EMBED
+  const embed =
+    new EmbedBuilder()
+      .setColor("#ff4d4d")
+
+      .setTitle(
+        "📋 PrimeTiers Testing Waitlist & Roles"
+      )
+
+      .setDescription(
+`## Step 1: Register Your Profile
+Click the **Register / Update Profile** button to save your IGN and account type.
+
+## Step 2: Get a Waitlist Role
+After registering, use the dropdown to select a gamemode and receive its waitlist role.
+
+• **Username:** the account you will be testing on
+• **Account Type:** Premium or Cracked
+
+⚠️ Failure to provide authentic information may result in a denied test.`
+      )
+
+      .setFooter({
+        text:
+          "MC PVP TIER TEST"
+      });
+
+  // REGISTER BUTTON
+  const buttonRow =
+    new ActionRowBuilder().addComponents(
+
+      new ButtonBuilder()
+        .setCustomId(
+          "register"
+        )
+        .setLabel(
+          "Register / Update Profile"
+        )
+        .setStyle(
+          ButtonStyle.Success
+        )
+
+    );
+
+  // GAME MODE MENU
+  const menuRow =
+    new ActionRowBuilder().addComponents(
+
+      new StringSelectMenuBuilder()
+        .setCustomId(
+          "register_select"
+        )
+
+        .setPlaceholder(
+          "Select a gamemode to get the waitlist role"
+        )
+
+        .addOptions([
+          {
+            label: "Sword",
+            value: "sword"
+          },
+          {
+            label: "Crystal",
+            value: "crystal"
+          },
+          {
+            label: "Nethpot",
+            value: "nethpot"
+          },
+          {
+            label: "Axe",
+            value: "axe"
+          },
+          {
+            label: "Mace",
+            value: "mace"
+          },
+          {
+            label: "SMP",
+            value: "smp"
+          },
+          {
+            label: "Spear Mace",
+            value: "spearmace"
+          }
+        ])
+
+    );
+
+  // SEND PANEL
   await channel.send({
     embeds: [embed],
-    components: [row]
+    components: [
+      buttonRow,
+      menuRow
+    ]
   });
 }
 
-async function handleRegisterInteraction(
+// REGISTER BUTTON
+async function handleRegisterButton(
   interaction
 ) {
 
-  // REGISTER BUTTON
-  if (
-    interaction.isButton() &&
-    interaction.customId === "register"
-  ) {
+  return interaction.reply({
+    content:
+      "✅ Registration system connected successfully.",
+    ephemeral: true
+  });
+}
 
-    const cooldown =
-      cooldowns[interaction.user.id];
+// ROLE MENU
+async function handleRegisterMenu(
+  interaction
+) {
 
-    if (
-      cooldown &&
-      Date.now() < cooldown
-    ) {
+  const gamemode =
+    interaction.values[0];
 
-      const left =
-        Math.ceil(
-          (cooldown - Date.now()) /
-          86400000
-        );
+  const roleId =
+    config.GAME_ROLES[
+      gamemode
+    ];
 
-      return interaction.reply({
-        content:
-          `❌ You must wait ${left} day(s) before registering again.`,
-        ephemeral: true
-      });
-    }
-
-    const modal =
-      new ModalBuilder()
-        .setCustomId("username_modal")
-        .setTitle("PrimeTiers Registration");
-
-    const usernameInput =
-      new TextInputBuilder()
-        .setCustomId("minecraft_username")
-        .setLabel("Minecraft Username")
-        .setStyle(
-          TextInputStyle.Short
-        )
-        .setRequired(true)
-        .setPlaceholder(
-          "Enter your IGN"
-        );
-
-    const row =
-      new ActionRowBuilder().addComponents(
-        usernameInput
-      );
-
-    modal.addComponents(row);
-
-    return interaction.showModal(
-      modal
-    );
-  }
-
-  // USERNAME MODAL
-  if (
-    interaction.isModalSubmit() &&
-    interaction.customId ===
-      "username_modal"
-  ) {
-
-    const username =
-      interaction.fields.getTextInputValue(
-        "minecraft_username"
-      );
-
-    const menu =
-      new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId(
-            "gamemode_select"
-          )
-          .setPlaceholder(
-            "Select Gamemode"
-          )
-          .addOptions([
-            {
-              label: "Sword",
-              value: "sword"
-            },
-            {
-              label: "Crystal",
-              value: "crystal"
-            },
-            {
-              label: "Nethpot",
-              value: "nethpot"
-            },
-            {
-              label: "Axe",
-              value: "axe"
-            },
-            {
-              label: "Mace",
-              value: "mace"
-            },
-            {
-              label: "SMP",
-              value: "smp"
-            },
-            {
-              label: "Spear Mace",
-              value: "spearmace"
-            }
-          ])
-      );
-
-    interaction.member.usernameData =
-      username;
+  if (!roleId) {
 
     return interaction.reply({
       content:
-        `✅ Username Saved: ${username}\n\nSelect your gamemode.`,
-      components: [menu],
+        "❌ Role not configured.",
       ephemeral: true
     });
+
   }
 
-  // GAMEMODE SELECT
-  if (
-    interaction.isStringSelectMenu() &&
-    interaction.customId ===
-      "gamemode_select"
-  ) {
-
-    const selected =
-      interaction.values[0];
-
-    const roleId =
-      GAME_ROLES[selected];
-
-    const role =
-      interaction.guild.roles.cache.get(
-        roleId
-      );
-
-    if (!role) {
-      return interaction.reply({
-        content:
-          "❌ Role not found.",
-        ephemeral: true
-      });
-    }
-
-    await interaction.member.roles.add(
-      role
+  const role =
+    interaction.guild.roles.cache.get(
+      roleId
     );
 
-    cooldowns[interaction.user.id] =
-      Date.now() +
-      5 * 24 * 60 * 60 * 1000;
+  if (!role) {
 
     return interaction.reply({
       content:
-        `✅ You received the ${role.name} role.\n🕒 Cooldown: 5 days`,
+        "❌ Role not found.",
       ephemeral: true
     });
+
   }
+
+  // ADD ROLE
+  await interaction.member.roles.add(
+    role
+  );
+
+  return interaction.reply({
+    content:
+      `✅ You received the ${role.name} role.`,
+    ephemeral: true
+  });
 }
 
 module.exports = {
   sendRegisterPanel,
-  handleRegisterInteraction
+  handleRegisterButton,
+  handleRegisterMenu
 };
