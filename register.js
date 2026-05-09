@@ -3,13 +3,19 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  StringSelectMenuBuilder
+  StringSelectMenuBuilder,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle
 } = require("discord.js");
 
 const config = require("./config.js");
 
 const REGISTER_CHANNEL_ID =
   "1501860819611422801";
+
+// SAVE USERS
+const profiles = {};
 
 // SEND PANEL
 async function sendRegisterPanel(client) {
@@ -30,20 +36,22 @@ async function sendRegisterPanel(client) {
   const oldPanels =
     messages.filter(
       m =>
-        m.author.id ===
-          client.user.id &&
+        m.author.id === client.user.id &&
         m.embeds.length > 0
     );
 
   for (const msg of oldPanels.values()) {
+
     try {
       await msg.delete();
     } catch {}
+
   }
 
   // EMBED
   const embed =
     new EmbedBuilder()
+
       .setColor("#ff4d4d")
 
       .setTitle(
@@ -59,23 +67,21 @@ After registering, use the dropdown to select a gamemode and receive its waitlis
 
 • **Username:** the account you will be testing on
 • **Account Type:** Premium or Cracked
+• **Skin URL:** Optional
 
 ⚠️ Failure to provide authentic information may result in a denied test.`
       )
 
       .setFooter({
-        text:
-          "MC PVP TIER TEST"
+        text: "MC PVP TIER TEST"
       });
 
-  // REGISTER BUTTON
+  // BUTTON
   const buttonRow =
     new ActionRowBuilder().addComponents(
 
       new ButtonBuilder()
-        .setCustomId(
-          "register"
-        )
+        .setCustomId("register")
         .setLabel(
           "Register / Update Profile"
         )
@@ -85,11 +91,12 @@ After registering, use the dropdown to select a gamemode and receive its waitlis
 
     );
 
-  // GAME MODE MENU
+  // DROPDOWN
   const menuRow =
     new ActionRowBuilder().addComponents(
 
       new StringSelectMenuBuilder()
+
         .setCustomId(
           "register_select"
         )
@@ -131,7 +138,7 @@ After registering, use the dropdown to select a gamemode and receive its waitlis
 
     );
 
-  // SEND PANEL
+  // SEND
   await channel.send({
     embeds: [embed],
     components: [
@@ -146,17 +153,159 @@ async function handleRegisterButton(
   interaction
 ) {
 
+  const modal =
+    new ModalBuilder()
+
+      .setCustomId(
+        "register_modal"
+      )
+
+      .setTitle(
+        "Register Profile"
+      );
+
+  // USERNAME
+  const username =
+    new TextInputBuilder()
+
+      .setCustomId(
+        "username"
+      )
+
+      .setLabel(
+        "Minecraft Username"
+      )
+
+      .setStyle(
+        TextInputStyle.Short
+      )
+
+      .setRequired(true);
+
+  // ACCOUNT TYPE
+  const accountType =
+    new TextInputBuilder()
+
+      .setCustomId(
+        "account_type"
+      )
+
+      .setLabel(
+        "Account Type (Premium/Cracked)"
+      )
+
+      .setStyle(
+        TextInputStyle.Short
+      )
+
+      .setRequired(true);
+
+  // SKIN URL
+  const skinUrl =
+    new TextInputBuilder()
+
+      .setCustomId(
+        "skin_url"
+      )
+
+      .setLabel(
+        "Skin URL (Optional)"
+      )
+
+      .setStyle(
+        TextInputStyle.Short
+      )
+
+      .setRequired(false);
+
+  modal.addComponents(
+
+    new ActionRowBuilder().addComponents(
+      username
+    ),
+
+    new ActionRowBuilder().addComponents(
+      accountType
+    ),
+
+    new ActionRowBuilder().addComponents(
+      skinUrl
+    )
+
+  );
+
+  return interaction.showModal(
+    modal
+  );
+}
+
+// MODAL SUBMIT
+async function handleRegisterModal(
+  interaction
+) {
+
+  const username =
+    interaction.fields.getTextInputValue(
+      "username"
+    );
+
+  const accountType =
+    interaction.fields.getTextInputValue(
+      "account_type"
+    );
+
+  const skinUrl =
+    interaction.fields.getTextInputValue(
+      "skin_url"
+    );
+
+  // SAVE PROFILE
+  profiles[
+    interaction.user.id
+  ] = {
+
+    username,
+    accountType,
+    skinUrl
+
+  };
+
   return interaction.reply({
+
     content:
-      "✅ Registration system connected successfully.",
+`✅ Profile Registered
+
+👤 Username: ${username}
+📦 Account Type: ${accountType}
+🖼️ Skin URL Saved Successfully.`,
+
     ephemeral: true
+
   });
 }
 
-// ROLE MENU
+// WAITLIST ROLE
 async function handleRegisterMenu(
   interaction
 ) {
+
+  // CHECK PROFILE
+  if (
+    !profiles[
+      interaction.user.id
+    ]
+  ) {
+
+    return interaction.reply({
+
+      content:
+        "❌ You must register first.",
+
+      ephemeral: true
+
+    });
+
+  }
 
   const gamemode =
     interaction.values[0];
@@ -169,9 +318,12 @@ async function handleRegisterMenu(
   if (!roleId) {
 
     return interaction.reply({
+
       content:
         "❌ Role not configured.",
+
       ephemeral: true
+
     });
 
   }
@@ -184,9 +336,12 @@ async function handleRegisterMenu(
   if (!role) {
 
     return interaction.reply({
+
       content:
         "❌ Role not found.",
+
       ephemeral: true
+
     });
 
   }
@@ -197,14 +352,20 @@ async function handleRegisterMenu(
   );
 
   return interaction.reply({
+
     content:
       `✅ You received the ${role.name} role.`,
+
     ephemeral: true
+
   });
 }
 
 module.exports = {
+
   sendRegisterPanel,
   handleRegisterButton,
+  handleRegisterModal,
   handleRegisterMenu
+
 };
