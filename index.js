@@ -1,14 +1,14 @@
 const {
   Client,
   GatewayIntentBits,
+  REST,
+  Routes,
+  Events,
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  StringSelectMenuBuilder,
-  Events,
-  REST,
-  Routes
+  StringSelectMenuBuilder
 } = require("discord.js");
 
 const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME";
@@ -21,8 +21,8 @@ const TESTER_ROLE_ID = "1501510241928609863";
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildMessages
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildMembers
   ]
 });
 
@@ -32,69 +32,91 @@ let activeTester = "None";
 
 const commands = [
   {
+    name: "ping",
+    description: "test bot"
+  },
+  {
     name: "panel",
-    description: "Send register panel"
+    description: "send register panel"
   },
   {
     name: "queuepanel",
-    description: "Create live queue panel"
+    description: "create queue panel"
   }
 ];
 
 const rest = new REST({ version: "10" }).setToken(TOKEN);
 
 async function registerCommands() {
-  try {
-    await rest.put(
-      Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
-      { body: commands }
-    );
 
-    console.log("✅ Slash commands registered.");
-  } catch (err) {
-    console.log(err);
-  }
+  await rest.put(
+    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+    { body: commands }
+  );
+
+  console.log("✅ Commands registered");
 }
 
-function registerEmbed() {
+function createRegisterEmbed() {
+
   return new EmbedBuilder()
     .setColor("Blue")
     .setTitle("📋 PrimeTiers Testing Network")
     .setDescription(
-      "✅ Register Profile\n\n✅ Select Gamemode\n\n✅ Wait for testers"
+      "✅ Register Profile\n\n" +
+      "✅ Select Gamemode\n\n" +
+      "✅ Wait for testers"
     );
 }
 
-function queueEmbed() {
+function createQueueEmbed() {
+
   return new EmbedBuilder()
     .setColor("Green")
     .setTitle("✅ Sword Tester Available!")
     .setDescription(
-      `The queue is now open and updates in real-time.\n\n` +
-      `📋 **Queue**\n` +
-      `${queue.length === 0
-        ? "No players in queue."
-        : queue.map((id, i) => `${i + 1}. <@${id}>`).join("\n")
-      }\n\n` +
-      `🧑‍💻 **Active Tester**\n${activeTester}\n\n` +
-      `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`
+
+      "The queue is now open and updates in real-time.\n\n" +
+
+      "📋 **Queue**\n" +
+
+      (
+        queue.length === 0
+          ? "No players yet."
+          : queue.map((id, i) =>
+              `${i + 1}. <@${id}>`
+            ).join("\n")
+      ) +
+
+      "\n\n🧑‍💻 **Active Tester**\n" +
+      activeTester +
+
+      "\n\n🕒 **Last Refresh**\n" +
+      `<t:${Math.floor(Date.now() / 1000)}:T>`
+
     )
+
     .setFooter({
       text: `PrimeTiers Queue | ${queue.length} Players`
     });
 }
 
 function registerButtons() {
+
   return new ActionRowBuilder().addComponents(
+
     new ButtonBuilder()
       .setCustomId("register")
       .setLabel("Register")
       .setStyle(ButtonStyle.Success)
+
   );
 }
 
 function gamemodeMenu() {
+
   return new ActionRowBuilder().addComponents(
+
     new StringSelectMenuBuilder()
       .setCustomId("gamemode")
       .setPlaceholder("Select Gamemode")
@@ -116,6 +138,7 @@ function gamemodeMenu() {
 }
 
 function queueButtons() {
+
   return new ActionRowBuilder().addComponents(
 
     new ButtonBuilder()
@@ -142,6 +165,7 @@ function queueButtons() {
 }
 
 async function sendRegisterPanel() {
+
   const channel = await client.channels.fetch(REQUEST_CHANNEL_ID);
 
   if (!channel) return;
@@ -156,16 +180,16 @@ async function sendRegisterPanel() {
   );
 
   if (existing) {
-    console.log("✅ Register panel already exists.");
+    console.log("register panel already exists");
     return;
   }
 
   await channel.send({
-    embeds: [registerEmbed()],
+    embeds: [createRegisterEmbed()],
     components: [registerButtons(), gamemodeMenu()]
   });
 
-  console.log("✅ Register panel sent.");
+  console.log("✅ Register panel sent");
 }
 
 async function createQueuePanel(channel) {
@@ -175,9 +199,13 @@ async function createQueuePanel(channel) {
   }
 
   queueMessage = await channel.send({
-    embeds: [queueEmbed()],
+
+    embeds: [createQueueEmbed()],
     components: [queueButtons()]
+
   });
+
+  console.log("✅ Queue panel created");
 }
 
 async function updateQueuePanel() {
@@ -187,111 +215,198 @@ async function updateQueuePanel() {
   try {
 
     await queueMessage.edit({
-      embeds: [queueEmbed()],
+
+      embeds: [createQueueEmbed()],
       components: [queueButtons()]
+
     });
 
   } catch (err) {
-    console.log("Queue update failed.");
+
+    console.log("queue update failed");
   }
 }
 
 client.once(Events.ClientReady, async () => {
 
-  console.log(`${client.user.tag} is online.`);
+  console.log(`${client.user.tag} online`);
 
   await registerCommands();
 
   await sendRegisterPanel();
-
 });
 
 client.on(Events.InteractionCreate, async interaction => {
 
-  if (interaction.isChatInputCommand()) {
+  try {
 
-    if (interaction.commandName === "panel") {
+    if (interaction.isChatInputCommand()) {
 
-      await interaction.reply({
-        content: "✅ Panel sent.",
-        ephemeral: true
-      });
+      if (interaction.commandName === "ping") {
 
-      await interaction.channel.send({
-        embeds: [registerEmbed()],
-        components: [registerButtons(), gamemodeMenu()]
-      });
+        return interaction.reply("pong");
+      }
+
+      if (interaction.commandName === "panel") {
+
+        await interaction.reply({
+          content: "✅ Panel sent",
+          ephemeral: true
+        });
+
+        return interaction.channel.send({
+
+          embeds: [createRegisterEmbed()],
+          components: [registerButtons(), gamemodeMenu()]
+
+        });
+      }
+
+      if (interaction.commandName === "queuepanel") {
+
+        await interaction.reply({
+          content: "✅ Queue created",
+          ephemeral: true
+        });
+
+        return createQueuePanel(interaction.channel);
+      }
     }
 
-    if (interaction.commandName === "queuepanel") {
+    if (interaction.isButton()) {
 
-      await interaction.reply({
-        content: "✅ Queue panel created.",
+      if (interaction.customId === "register") {
+
+        return interaction.reply({
+          content: "✅ Register button works",
+          ephemeral: true
+        });
+      }
+
+      if (interaction.customId === "join_queue") {
+
+        if (queue.includes(interaction.user.id)) {
+
+          return interaction.reply({
+            content: "❌ Already in queue",
+            ephemeral: true
+          });
+        }
+
+        if (queue.length >= 50) {
+
+          return interaction.reply({
+            content: "❌ Queue full",
+            ephemeral: true
+          });
+        }
+
+        queue.push(interaction.user.id);
+
+        await updateQueuePanel();
+
+        return interaction.reply({
+          content: "✅ Joined queue",
+          ephemeral: true
+        });
+      }
+
+      if (interaction.customId === "leave_queue") {
+
+        queue = queue.filter(
+          id => id !== interaction.user.id
+        );
+
+        await updateQueuePanel();
+
+        return interaction.reply({
+          content: "✅ Left queue",
+          ephemeral: true
+        });
+      }
+
+      if (interaction.customId === "next_queue") {
+
+        if (
+          !interaction.member.roles.cache.has(TESTER_ROLE_ID)
+        ) {
+
+          return interaction.reply({
+            content: "❌ Tester only button",
+            ephemeral: true
+          });
+        }
+
+        if (queue.length === 0) {
+
+          return interaction.reply({
+            content: "❌ Queue empty",
+            ephemeral: true
+          });
+        }
+
+        const nextPlayer = queue.shift();
+
+        activeTester = `<@${interaction.user.id}>`;
+
+        await updateQueuePanel();
+
+        return interaction.reply({
+          content:
+            `✅ Next player: <@${nextPlayer}>`,
+          ephemeral: false
+        });
+      }
+
+      if (interaction.customId === "close_queue") {
+
+        if (
+          !interaction.member.roles.cache.has(TESTER_ROLE_ID)
+        ) {
+
+          return interaction.reply({
+            content: "❌ Tester only button",
+            ephemeral: true
+          });
+        }
+
+        queue = [];
+
+        activeTester = "None";
+
+        await updateQueuePanel();
+
+        return interaction.reply({
+          content: "🔒 Queue closed",
+          ephemeral: false
+        });
+      }
+    }
+
+    if (interaction.isStringSelectMenu()) {
+
+      if (interaction.customId === "gamemode") {
+
+        return interaction.reply({
+          content:
+            `✅ Selected: ${interaction.values[0]}`,
+          ephemeral: true
+        });
+      }
+    }
+
+  } catch (err) {
+
+    console.log(err);
+
+    if (!interaction.replied) {
+
+      interaction.reply({
+        content: "❌ Error happened",
         ephemeral: true
       });
-
-      await createQueuePanel(interaction.channel);
     }
   }
+});
 
-  if (interaction.isButton()) {
-
-    if (interaction.customId === "register") {
-
-      return interaction.reply({
-        content: "✅ Register button works.",
-        ephemeral: true
-      });
-    }
-
-    if (interaction.customId === "join_queue") {
-
-      if (queue.includes(interaction.user.id)) {
-        return interaction.reply({
-          content: "❌ You are already in queue.",
-          ephemeral: true
-        });
-      }
-
-      if (queue.length >= 50) {
-        return interaction.reply({
-          content: "❌ Queue is full.",
-          ephemeral: true
-        });
-      }
-
-      queue.push(interaction.user.id);
-
-      await updateQueuePanel();
-
-      return interaction.reply({
-        content: "✅ Joined queue.",
-        ephemeral: true
-      });
-    }
-
-    if (interaction.customId === "leave_queue") {
-
-      queue = queue.filter(id => id !== interaction.user.id);
-
-      await updateQueuePanel();
-
-      return interaction.reply({
-        content: "✅ Left queue.",
-        ephemeral: true
-      });
-    }
-
-    if (interaction.customId === "next_queue") {
-
-      if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
-        return interaction.reply({
-          content: "❌ Only testers can use this button.",
-          ephemeral: true
-        });
-      }
-
-      if (queue.length === 0) {
-        return interaction.reply({
-          content: "❌ Queue is empty.",
-          ephemeral: true
+client.login(TOKEN);
