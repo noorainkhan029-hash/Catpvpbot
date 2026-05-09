@@ -18,58 +18,129 @@ const {
   handleButtons
 } = require("./queues");
 
+const {
+  sendRegisterPanel,
+  handleRegisterButton,
+  handleRegisterMenu
+} = require("./register");
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildMembers
   ]
 });
 
-client.once(Events.ClientReady, async () => {
-  console.log(`${client.user.tag} online`);
+client.once(
+  Events.ClientReady,
+  async () => {
 
-  const rest = new REST({
-    version: "10"
-  }).setToken(TOKEN);
+    console.log(
+      `${client.user.tag} online`
+    );
 
-  await rest.put(
-    Routes.applicationCommands(CLIENT_ID),
-    {
-      body: [queueCommand.toJSON()]
-    }
-  );
+    const rest = new REST({
+      version: "10"
+    }).setToken(TOKEN);
 
-  console.log("✅ Commands registered");
-});
+    await rest.put(
+      Routes.applicationCommands(
+        CLIENT_ID
+      ),
+      {
+        body: [
+          queueCommand.toJSON()
+        ]
+      }
+    );
+
+    console.log(
+      "✅ Commands registered"
+    );
+
+    await sendRegisterPanel(
+      client
+    );
+  }
+);
 
 client.on(
   Events.InteractionCreate,
   async interaction => {
 
-    if (
-      interaction.isChatInputCommand()
-    ) {
-      if (
-        interaction.commandName ===
-        "queuepanel"
-      ) {
-        await createQueue(interaction);
-      }
-    }
+    try {
 
-    if (
-      interaction.isStringSelectMenu()
-    ) {
       if (
-        interaction.customId ===
-        "gamemode_select"
+        interaction.isChatInputCommand()
       ) {
-        await handleMenu(interaction);
-      }
-    }
 
-    if (interaction.isButton()) {
-      await handleButtons(interaction);
+        if (
+          interaction.commandName ===
+          "queuepanel"
+        ) {
+          await createQueue(
+            interaction
+          );
+        }
+      }
+
+      if (
+        interaction.isStringSelectMenu()
+      ) {
+
+        if (
+          interaction.customId ===
+          "gamemode_select"
+        ) {
+          await handleMenu(
+            interaction
+          );
+        }
+
+        if (
+          interaction.customId ===
+          "register_select"
+        ) {
+          await handleRegisterMenu(
+            interaction
+          );
+        }
+      }
+
+      if (
+        interaction.isButton()
+      ) {
+
+        if (
+          interaction.customId ===
+          "register"
+        ) {
+          await handleRegisterButton(
+            interaction
+          );
+        }
+
+        else {
+          await handleButtons(
+            interaction
+          );
+        }
+      }
+
+    } catch (err) {
+
+      console.log(err);
+
+      if (
+        !interaction.replied
+      ) {
+        await interaction.reply({
+          content:
+            "❌ Error occurred.",
+          ephemeral: true
+        });
+      }
     }
   }
 );
