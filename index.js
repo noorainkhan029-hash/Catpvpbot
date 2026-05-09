@@ -17,7 +17,8 @@ const {
 const {
   sendRegisterPanel,
   handleRegisterButton,
-  handleRegisterMenu
+  handleRegisterMenu,
+  handleRegisterModal
 } = require("./register.js");
 
 const client = new Client({
@@ -28,6 +29,7 @@ const client = new Client({
   ]
 });
 
+// BOT READY
 client.once(
   Events.ClientReady,
   async () => {
@@ -40,9 +42,11 @@ client.once(
     const commands = [
 
       new SlashCommandBuilder()
+
         .setName(
           "queuepanel"
         )
+
         .setDescription(
           "Create queue panel"
         )
@@ -78,7 +82,7 @@ client.once(
 
     }
 
-    // REGISTER PANEL
+    // SEND REGISTER PANEL
     try {
 
       await sendRegisterPanel(
@@ -125,6 +129,7 @@ client.on(
                 "❌ Tester only command.",
               ephemeral: true
             });
+
           }
 
           return createQueuePanel(
@@ -145,7 +150,7 @@ client.on(
         );
       }
 
-      // REGISTER MENU
+      // REGISTER DROPDOWN
       if (
         interaction.isStringSelectMenu() &&
         interaction.customId ===
@@ -153,6 +158,18 @@ client.on(
       ) {
 
         return handleRegisterMenu(
+          interaction
+        );
+      }
+
+      // REGISTER MODAL
+      if (
+        interaction.isModalSubmit() &&
+        interaction.customId ===
+          "register_modal"
+      ) {
+
+        return handleRegisterModal(
           interaction
         );
       }
@@ -186,18 +203,26 @@ client.on(
 
       console.log(err);
 
-      if (
-        !interaction.replied &&
-        !interaction.deferred
-      ) {
+      try {
 
-        interaction.reply({
-          content:
-            "❌ Error happened.",
-          ephemeral: true
-        });
+        if (
+          !interaction.replied &&
+          !interaction.deferred
+        ) {
 
-      }
+          await interaction.reply({
+
+            content:
+              "❌ Error happened.",
+
+            ephemeral: true
+
+          });
+
+        }
+
+      } catch {}
+
     }
   }
 );
