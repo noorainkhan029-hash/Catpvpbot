@@ -341,13 +341,7 @@ module.exports = {
   createQueue,
   handleMenu,
   handleButtons,
-
-  queueCommand:
-    new SlashCommandBuilder()
-      .setName(
-        "queuepanel"
-      )
-      .setDescription(
-        "Create queue panel"
-      )
+  handleQueueInteraction,
+  createQueuePanel
 };
+
