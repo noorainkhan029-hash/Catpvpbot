@@ -8,8 +8,17 @@ const {
 } = require("discord.js");
 
 const config = require("./config.js");
-const { handleQueueInteraction, createQueuePanel } = require("./queues.js");
-const { handleRegisterInteraction, sendRegisterPanel } = require("./register.js");
+
+const {
+  handleQueueInteraction,
+  createQueuePanel
+} = require("./queues.js");
+
+const {
+  handleRegisterButton,
+  handleRegisterMenu,
+  sendRegisterPanel
+} = require("./register.js");
 
 const client = new Client({
   intents: [
@@ -20,86 +29,109 @@ const client = new Client({
 });
 
 client.once(Events.ClientReady, async () => {
+
   console.log(`${client.user.tag} online`);
 
+  // REGISTER COMMANDS
   const commands = [
     new SlashCommandBuilder()
       .setName("queuepanel")
       .setDescription("Create a queue panel")
   ].map(cmd => cmd.toJSON());
 
-  const rest = new REST({ version: "10" }).setToken(config.TOKEN);
+  const rest = new REST({ version: "10" })
+    .setToken(config.TOKEN);
 
   try {
+
     await rest.put(
-      Routes.applicationCommands(config.CLIENT_ID),
+      Routes.applicationCommands(
+        config.CLIENT_ID
+      ),
       { body: commands }
     );
 
     console.log("✅ Commands registered");
+
   } catch (err) {
     console.log(err);
   }
 
   // SEND REGISTER PANEL
-  const registerChannel = client.channels.cache.get(config.REQUEST_CHANNEL_ID);
+  try {
 
-  if (registerChannel) {
-    const messages = await registerChannel.messages.fetch({ limit: 20 });
+    await sendRegisterPanel(client);
 
-    const alreadyExists = messages.find(
-      m =>
-        m.author.id === client.user.id &&
-        m.embeds.length > 0 &&
-        m.embeds[0].title?.includes("PrimeTiers Registration")
-    );
+    console.log("✅ Register panel sent");
 
-    if (!alreadyExists) {
-      await sendRegisterPanel(registerChannel);
-      console.log("✅ Register panel sent");
-    } else {
-      console.log("register panel already exists");
-    }
+  } catch (err) {
+    console.log(err);
   }
+
 });
 
-client.on(Events.InteractionCreate, async interaction => {
+client.on(
+  Events.InteractionCreate,
+  async interaction => {
 
-  // SLASH COMMAND
-  if (interaction.isChatInputCommand()) {
-
-    if (interaction.commandName === "queuepanel") {
+    // SLASH COMMANDS
+    if (interaction.isChatInputCommand()) {
 
       if (
-        !interaction.member.roles.cache.has(config.TESTER_ROLE_ID)
+        interaction.commandName ===
+        "queuepanel"
       ) {
-        return interaction.reply({
-          content: "❌ Tester only command.",
-          ephemeral: true
-        });
+
+        if (
+          !interaction.member.roles.cache.has(
+            config.TESTER_ROLE_ID
+          )
+        ) {
+          return interaction.reply({
+            content:
+              "❌ Tester only command.",
+            ephemeral: true
+          });
+        }
+
+        return createQueuePanel(
+          interaction
+        );
       }
-
-      await createQueuePanel(interaction);
     }
-  }
 
-  // BUTTONS + SELECT MENUS
-  if (
-    interaction.isButton() ||
-    interaction.isStringSelectMenu()
-  ) {
-
-    // REGISTER SYSTEM
+    // REGISTER BUTTON
     if (
-      interaction.customId === "register" ||
-      interaction.customId === "gamemode_select"
+      interaction.isButton() &&
+      interaction.customId ===
+        "register"
     ) {
-      return handleRegisterInteraction(interaction);
+      return handleRegisterButton(
+        interaction
+      );
+    }
+
+    // REGISTER MENU
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId ===
+        "register_select"
+    ) {
+      return handleRegisterMenu(
+        interaction
+      );
     }
 
     // QUEUE SYSTEM
-    return handleQueueInteraction(interaction);
+    if (
+      interaction.isButton()
+    ) {
+      return handleQueueInteraction(
+        interaction
+      );
+    }
+
   }
-});
+);
 
 client.login(config.TOKEN);
