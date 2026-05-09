@@ -44,6 +44,7 @@ function createQueueEmbed(queue) {
     )
     .setDescription(
 `📋 Queue
+
 ${
   queue.players.length
     ? queue.players
@@ -77,6 +78,7 @@ async function createQueuePanel(
       interaction.channel.id
     ]
   ) {
+
     return interaction.reply({
       content:
         "❌ Queue already exists in this channel.",
@@ -187,10 +189,12 @@ async function handleQueueInteraction(
       interaction.channel.id
     ];
 
+  // EXPIRED QUEUE
   if (!queue) {
+
     return interaction.reply({
       content:
-        "❌ Queue not found.",
+        "⚠️ This queue is expired. Create a new one.",
       ephemeral: true
     });
   }
@@ -206,6 +210,7 @@ async function handleQueueInteraction(
         interaction.user.username
       )
     ) {
+
       return interaction.reply({
         content:
           "❌ Already in queue.",
@@ -253,6 +258,7 @@ async function handleQueueInteraction(
 
     await queue.message.edit({
       embeds: [
+
         new EmbedBuilder()
           .setColor("Red")
           .setTitle(
@@ -261,6 +267,7 @@ async function handleQueueInteraction(
           .setDescription(
             "This testing session has ended."
           )
+
       ],
       components: []
     });
