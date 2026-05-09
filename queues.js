@@ -1,157 +1,99 @@
 const {
-  SlashCommandBuilder,
   EmbedBuilder,
   ActionRowBuilder,
-  StringSelectMenuBuilder
+  ButtonBuilder,
+  ButtonStyle
 } = require("discord.js");
-
-const {
-  TESTER_ROLE_ID,
-  WAITLIST_CHANNELS
-} = require("./config");
-
-const {
-  createQueueEmbed,
-  createButtons
-} = require("./utils");
 
 const queues = {};
 
-async function createQueue(interaction) {
+function createButtons() {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("join_queue")
+      .setLabel("Join")
+      .setStyle(ButtonStyle.Success),
 
-  if (
-    !interaction.member.roles.cache.has(
-      TESTER_ROLE_ID
-    )
-  ) {
-    return interaction.reply({
-      content: "❌ Tester only command.",
-      ephemeral: true
-    });
-  }
+    new ButtonBuilder()
+      .setCustomId("leave_queue")
+      .setLabel("Leave")
+      .setStyle(ButtonStyle.Secondary),
 
-  const menu =
-    new ActionRowBuilder().addComponents(
-      new StringSelectMenuBuilder()
-        .setCustomId("gamemode_select")
-        .setPlaceholder(
-          "Select Gamemode"
-        )
-        .addOptions([
-          {
-            label: "Sword",
-            value: "sword",
-            description:
-              "Join sword waitlist"
-          },
-          {
-            label: "Crystal",
-            value: "crystal",
-            description:
-              "Join crystal waitlist"
-          },
-          {
-            label: "Nethpot",
-            value: "nethpot",
-            description:
-              "Join nethpot waitlist"
-          },
-          {
-            label: "Axe",
-            value: "axe",
-            description:
-              "Join axe waitlist"
-          },
-          {
-            label: "Mace",
-            value: "mace",
-            description:
-              "Join mace waitlist"
-          },
-          {
-            label: "SMP",
-            value: "smp",
-            description:
-              "Join smp waitlist"
-          },
-          {
-            label: "Spear Mace",
-            value: "spearmace",
-            description:
-              "Join spear mace waitlist"
-          }
-        ])
-    );
+    new ButtonBuilder()
+      .setCustomId("next_queue")
+      .setLabel("Next")
+      .setStyle(ButtonStyle.Primary),
 
-  await interaction.reply({
-    embeds: [
-      new EmbedBuilder()
-        .setColor("Blue")
-        .setTitle(
-          "📋 PrimeTiers Testing Network"
-        )
-        .setDescription(
-`✅ Register Profile
-
-✅ Select Gamemode
-
-✅ Wait for testers`
-        )
-    ],
-    components: [menu]
-  });
+    new ButtonBuilder()
+      .setCustomId("close_queue")
+      .setLabel("Close")
+      .setStyle(ButtonStyle.Danger)
+  );
 }
 
-async function handleMenu(
+function createQueueEmbed(queue) {
+
+  return new EmbedBuilder()
+    .setColor("Green")
+    .setTitle(
+      "✅ Sword Tester Available!"
+    )
+    .setDescription(
+`📋 Queue
+${
+  queue.players.length
+    ? queue.players
+        .map(
+          (p, i) =>
+            `${i + 1}. ${p}`
+        )
+        .join("\n")
+    : "No players yet."
+}
+
+🧑‍💻 Active Tester
+${queue.tester || "None"}
+
+🕒 Last Refresh
+<t:${Math.floor(Date.now() / 1000)}:T>`
+    )
+    .setFooter({
+      text:
+        `PrimeTiers Queue | ${queue.players.length} Players`
+    });
+}
+
+async function createQueuePanel(
   interaction
 ) {
 
-  const mode =
-    interaction.values[0];
-
-  if (
-    queues[interaction.channel.id]
-  ) {
-    return interaction.reply({
-      content:
-        "❌ Queue already exists in this channel.",
-      ephemeral: true
-    });
-  }
-
-  queues[interaction.channel.id] = {
-    mode,
+  const queue = {
     players: [],
-    activeTester:
-      interaction.user.id,
-    closed: false,
-    message: null
+    tester: interaction.user.username
   };
 
   const msg =
     await interaction.channel.send({
       embeds: [
-        createQueueEmbed(
-          queues[
-            interaction.channel.id
-          ]
-        )
+        createQueueEmbed(queue)
       ],
       components: [createButtons()]
     });
 
+  queue.message = msg;
+
   queues[
     interaction.channel.id
-  ].message = msg;
+  ] = queue;
 
-  await interaction.reply({
+  return interaction.reply({
     content:
-      `✅ ${mode} queue created.`,
+      "✅ Queue panel created.",
     ephemeral: true
   });
 }
 
-async function handleButtons(
+async function handleQueueInteraction(
   interaction
 ) {
 
@@ -163,31 +105,20 @@ async function handleButtons(
   if (!queue) {
     return interaction.reply({
       content:
-        "❌ Queue not found.",
+        "❌ Queue closed.",
       ephemeral: true
     });
   }
 
+  // JOIN
   if (
     interaction.customId ===
-    "join"
+    "join_queue"
   ) {
 
     if (
-      interaction.member.roles.cache.has(
-        TESTER_ROLE_ID
-      )
-    ) {
-      return interaction.reply({
-        content:
-          "❌ Testers cannot join queue.",
-        ephemeral: true
-      });
-    }
-
-    if (
       queue.players.includes(
-        interaction.user.id
+        interaction.user.username
       )
     ) {
       return interaction.reply({
@@ -198,128 +129,56 @@ async function handleButtons(
     }
 
     queue.players.push(
-      interaction.user.id
+      interaction.user.username
     );
-
-    await interaction.reply({
-      content:
-        "✅ Joined queue.",
-      ephemeral: true
-    });
   }
 
-  else if (
+  // LEAVE
+  if (
     interaction.customId ===
-    "leave"
+    "leave_queue"
   ) {
 
     queue.players =
       queue.players.filter(
         p =>
           p !==
-          interaction.user.id
+          interaction.user.username
       );
-
-    await interaction.reply({
-      content:
-        "✅ Left queue.",
-      ephemeral: true
-    });
   }
 
-  else if (
+  // NEXT
+  if (
     interaction.customId ===
-    "next"
+    "next_queue"
   ) {
 
-    if (
-      !interaction.member.roles.cache.has(
-        TESTER_ROLE_ID
-      )
-    ) {
-      return interaction.reply({
-        content:
-          "❌ Tester only.",
-        ephemeral: true
-      });
-    }
-
-    if (
-      queue.players.length ===
-      0
-    ) {
-      return interaction.reply({
-        content:
-          "❌ Queue empty.",
-        ephemeral: true
-      });
-    }
-
-    const nextPlayer =
-      queue.players.shift();
-
-    await interaction.channel.send(
-      `✅ Next player: <@${nextPlayer}>`
-    );
-
-    await interaction.reply({
-      content:
-        "✅ Next player selected.",
-      ephemeral: true
-    });
+    queue.players.shift();
   }
 
-  else if (
+  // CLOSE
+  if (
     interaction.customId ===
-    "close"
+    "close_queue"
   ) {
-
-    if (
-      !interaction.member.roles.cache.has(
-        TESTER_ROLE_ID
-      )
-    ) {
-      return interaction.reply({
-        content:
-          "❌ Tester only.",
-        ephemeral: true
-      });
-    }
-
-    queue.closed = true;
-
-    const waitlistChannel =
-      interaction.guild.channels.cache.get(
-        WAITLIST_CHANNELS[
-          queue.mode
-        ]
-      );
-
-    if (
-      waitlistChannel
-    ) {
-
-      await waitlistChannel.send({
-        embeds: [
-          new EmbedBuilder()
-            .setColor("Red")
-            .setTitle(
-              `🔒 ${queue.mode.toUpperCase()} Queue Closed`
-            )
-            .setDescription(
-`This testing session has ended.
-
-Thank you for testing!`
-            )
-        ]
-      });
-    }
-
-    await queue.message.delete();
 
     delete queues[
       interaction.channel.id
     ];
+
+    await queue.message.edit({
+      embeds: [
+        new EmbedBuilder()
+          .setColor("Red")
+          .setTitle(
+            "🔒 SWORD Queue Closed"
+          )
+          .setDescription(
+            "This testing session has ended."
+          )
+      ],
+      components: []
+    });
 
     return interaction.reply({
       content:
@@ -334,14 +193,14 @@ Thank you for testing!`
     ],
     components: [createButtons()]
   });
+
+  return interaction.reply({
+    content: "✅ Updated.",
+    ephemeral: true
+  });
 }
 
 module.exports = {
-  queues,
-  createQueue,
-  handleMenu,
-  handleButtons,
   handleQueueInteraction,
   createQueuePanel
 };
-
