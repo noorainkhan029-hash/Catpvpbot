@@ -3,55 +3,35 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  StringSelectMenuBuilder
+  StringSelectMenuBuilder,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle
 } = require("discord.js");
 
-const {
-  GAME_ROLES
-} = require("./config");
+const { GAME_ROLES } = require("./config");
 
 const REGISTER_CHANNEL_ID =
   "1501860819611422801";
 
-async function sendRegisterPanel(client) {
+const cooldowns = {};
 
-  const channel =
-    await client.channels.fetch(
-      REGISTER_CHANNEL_ID
-    );
+async function sendRegisterPanel(channel) {
 
-  const messages =
-    await channel.messages.fetch({
-      limit: 10
-    });
-
-  const existing =
-    messages.find(
-      m =>
-        m.author.id === client.user.id &&
-        m.embeds.length > 0 &&
-        m.embeds[0].title ===
-          "📋 PrimeTiers Registration"
-    );
-
-  if (existing) return;
-
-  const embed =
-    new EmbedBuilder()
-      .setColor("Blue")
-      .setTitle(
-        "📋 PrimeTiers Registration"
-      )
-      .setDescription(
+  const embed = new EmbedBuilder()
+    .setColor("Blue")
+    .setTitle("📋 PrimeTiers Registration")
+    .setDescription(
 `✅ Register your profile
 ✅ Select your gamemode
 ✅ Automatically receive roles
+✅ 5 day cooldown system
 
 Click the button below to begin.`
-      )
-      .setFooter({
-        text: "PrimeTiers Network"
-      });
+    )
+    .setFooter({
+      text: "PrimeTiers Network"
+    });
 
   const row =
     new ActionRowBuilder().addComponents(
@@ -67,90 +47,173 @@ Click the button below to begin.`
   });
 }
 
-async function handleRegisterButton(
+async function handleRegisterInteraction(
   interaction
 ) {
 
-  const menu =
-    new ActionRowBuilder().addComponents(
-      new StringSelectMenuBuilder()
-        .setCustomId("register_select")
-        .setPlaceholder(
-          "Select Gamemode"
+  // REGISTER BUTTON
+  if (
+    interaction.isButton() &&
+    interaction.customId === "register"
+  ) {
+
+    const cooldown =
+      cooldowns[interaction.user.id];
+
+    if (
+      cooldown &&
+      Date.now() < cooldown
+    ) {
+
+      const left =
+        Math.ceil(
+          (cooldown - Date.now()) /
+          86400000
+        );
+
+      return interaction.reply({
+        content:
+          `❌ You must wait ${left} day(s) before registering again.`,
+        ephemeral: true
+      });
+    }
+
+    const modal =
+      new ModalBuilder()
+        .setCustomId("username_modal")
+        .setTitle("PrimeTiers Registration");
+
+    const usernameInput =
+      new TextInputBuilder()
+        .setCustomId("minecraft_username")
+        .setLabel("Minecraft Username")
+        .setStyle(
+          TextInputStyle.Short
         )
-        .addOptions([
-          {
-            label: "Sword",
-            value: "sword"
-          },
-          {
-            label: "Crystal",
-            value: "crystal"
-          },
-          {
-            label: "Nethpot",
-            value: "nethpot"
-          },
-          {
-            label: "Axe",
-            value: "axe"
-          },
-          {
-            label: "Mace",
-            value: "mace"
-          },
-          {
-            label: "SMP",
-            value: "smp"
-          },
-          {
-            label: "Spear Mace",
-            value: "spearmace"
-          }
-        ])
+        .setRequired(true)
+        .setPlaceholder(
+          "Enter your IGN"
+        );
+
+    const row =
+      new ActionRowBuilder().addComponents(
+        usernameInput
+      );
+
+    modal.addComponents(row);
+
+    return interaction.showModal(
+      modal
     );
+  }
 
-  await interaction.reply({
-    content:
-      "Select your gamemode below.",
-    components: [menu],
-    ephemeral: true
-  });
-}
+  // USERNAME MODAL
+  if (
+    interaction.isModalSubmit() &&
+    interaction.customId ===
+      "username_modal"
+  ) {
 
-async function handleRegisterMenu(
-  interaction
-) {
+    const username =
+      interaction.fields.getTextInputValue(
+        "minecraft_username"
+      );
 
-  const roleId =
-    GAME_ROLES[
-      interaction.values[0]
-    ];
+    const menu =
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(
+            "gamemode_select"
+          )
+          .setPlaceholder(
+            "Select Gamemode"
+          )
+          .addOptions([
+            {
+              label: "Sword",
+              value: "sword"
+            },
+            {
+              label: "Crystal",
+              value: "crystal"
+            },
+            {
+              label: "Nethpot",
+              value: "nethpot"
+            },
+            {
+              label: "Axe",
+              value: "axe"
+            },
+            {
+              label: "Mace",
+              value: "mace"
+            },
+            {
+              label: "SMP",
+              value: "smp"
+            },
+            {
+              label: "Spear Mace",
+              value: "spearmace"
+            }
+          ])
+      );
 
-  const role =
-    interaction.guild.roles.cache.get(
-      roleId
-    );
+    interaction.member.usernameData =
+      username;
 
-  if (!role) {
     return interaction.reply({
-      content: "❌ Role not found.",
+      content:
+        `✅ Username Saved: ${username}\n\nSelect your gamemode.`,
+      components: [menu],
       ephemeral: true
     });
   }
 
-  await interaction.member.roles.add(
-    role
-  );
+  // GAMEMODE SELECT
+  if (
+    interaction.isStringSelectMenu() &&
+    interaction.customId ===
+      "gamemode_select"
+  ) {
 
-  await interaction.reply({
-    content: `✅ You received the ${role.name} role.`,
-    ephemeral: true
-  });
+    const selected =
+      interaction.values[0];
+
+    const roleId =
+      GAME_ROLES[selected];
+
+    const role =
+      interaction.guild.roles.cache.get(
+        roleId
+      );
+
+    if (!role) {
+      return interaction.reply({
+        content:
+          "❌ Role not found.",
+        ephemeral: true
+      });
+    }
+
+    await interaction.member.roles.add(
+      role
+    );
+
+    cooldowns[interaction.user.id] =
+      Date.now() +
+      5 * 24 * 60 * 60 * 1000;
+
+    return interaction.reply({
+      content:
+        `✅ You received the ${role.name} role.\n🕒 Cooldown: 5 days`,
+      ephemeral: true
+    });
+  }
 }
 
 module.exports = {
   sendRegisterPanel,
-  handleRegisterButton,
-  handleRegisterMenu
+  handleRegisterInteraction
 };
