@@ -4,183 +4,288 @@ const {
   REST,
   Routes,
   SlashCommandBuilder,
-  Events
+  EmbedBuilder,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle
 } = require("discord.js");
 
-const config = require("./config.js");
+const fs = require("fs");
+
+const config = require("./config");
 
 const {
-  handleQueueInteraction,
-  createQueuePanel
-} = require("./queues.js");
+  createQueue,
+  handleButtons
+} = require("./queues");
 
 const {
-  sendRegisterPanel,
-  handleRegisterButton,
-  handleRegisterMenu,
-  handleRegisterModal
-} = require("./register.js");
+  profiles,
+  saveProfiles,
+  giveWaitlistRole
+} = require("./register");
 
 const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.GuildMembers
-  ]
+  intents: [GatewayIntentBits.Guilds]
 });
 
-client.once(Events.ClientReady, async () => {
+const commands = [
+  new SlashCommandBuilder()
+    .setName("queuepanel")
+    .setDescription("Create queue panel"),
 
-  console.log(
-    `${client.user.tag} online`
+  new SlashCommandBuilder()
+    .setName("registerpanel")
+    .setDescription("Send register panel"),
+
+  new SlashCommandBuilder()
+    .setName("profile")
+    .setDescription("View profile")
+];
+
+const rest = new REST({ version: "10" }).setToken(config.token);
+
+(async () => {
+  await rest.put(
+    Routes.applicationGuildCommands(
+      config.clientId,
+      config.guildId
+    ),
+    {
+      body: commands
+    }
   );
 
-  const commands = [
+  console.log("✅ Commands registered");
+})();
 
-    new SlashCommandBuilder()
+client.on("ready", async () => {
+  console.log(`✅ ${client.user.tag} online`);
 
-      .setName("queuepanel")
+  const channel = await client.channels.fetch(
+    config.requestChannelId
+  );
 
-      .setDescription(
-        "Create queue panel"
-      )
+  if (channel) {
+    const embed = new EmbedBuilder()
+      .setColor("Red")
+      .setTitle("📋 MC PVP TIER TEST")
+      .setDescription(`
+## Step 1: Register Your Profile
 
-  ].map(cmd => cmd.toJSON());
+Click Register button.
 
-  const rest =
-    new REST({
-      version: "10"
-    }).setToken(config.TOKEN);
+## Step 2: Get Waitlist Role
 
-  try {
+Choose gamemode.
 
-    await rest.put(
+• Username
+• Account Type
+• Skin URL
 
-      Routes.applicationCommands(
-        config.CLIENT_ID
-      ),
+⚠️ False information may deny test.
+`);
 
-      {
-        body: commands
+    const row1 = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("register")
+        .setLabel("Register / Update Profile")
+        .setStyle(ButtonStyle.Success)
+    );
+
+    const row2 = new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId("gamemode_select")
+        .setPlaceholder("Select gamemode")
+        .addOptions([
+          { label: "Sword", value: "sword" },
+          { label: "Crystal", value: "crystal" },
+          { label: "SMP", value: "smp" },
+          { label: "Axe", value: "axe" },
+          { label: "Mace", value: "mace" },
+          { label: "Spear Mace", value: "spearmace" }
+        ])
+    );
+
+    await channel.send({
+      embeds: [embed],
+      components: [row1, row2]
+    });
+  }
+});
+
+client.on("interactionCreate", async interaction => {
+
+  if (interaction.isChatInputCommand()) {
+
+    if (interaction.commandName === "queuepanel") {
+
+      const row = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("queue_select")
+          .setPlaceholder("Select Gamemode")
+          .addOptions([
+            { label: "Sword", value: "sword" },
+            { label: "Crystal", value: "crystal" },
+            { label: "SMP", value: "smp" },
+            { label: "Axe", value: "axe" },
+            { label: "Mace", value: "mace" }
+          ])
+      );
+
+      return interaction.reply({
+        content: "Select queue gamemode.",
+        components: [row]
+      });
+    }
+
+    if (interaction.commandName === "registerpanel") {
+      return interaction.reply({
+        content: "✅ Automatic register system enabled.",
+        ephemeral: true
+      });
+    }
+
+    if (interaction.commandName === "profile") {
+
+      const data = profiles[interaction.user.id];
+
+      if (!data) {
+        return interaction.reply({
+          content: "❌ No profile found.",
+          ephemeral: true
+        });
       }
 
-    );
+      const embed = new EmbedBuilder()
+        .setColor("Blue")
+        .setTitle("👤 Profile")
+        .setDescription(`
+Username: ${data.username}
+Account: ${data.account}
+Skin URL: ${data.skin || "None"}
+`);
 
-    console.log(
-      "✅ Commands registered"
-    );
-
-  } catch (err) {
-
-    console.log(err);
-
+      return interaction.reply({
+        embeds: [embed],
+        ephemeral: true
+      });
+    }
   }
 
-  // AUTO REGISTER PANEL
-  await sendRegisterPanel(client);
+  if (interaction.isStringSelectMenu()) {
 
-  console.log(
-    "✅ Register panel sent"
-  );
+    if (interaction.customId === "queue_select") {
 
-});
+      await interaction.deferReply({
+        ephemeral: true
+      });
 
-// INTERACTIONS
-client.on(
-  Events.InteractionCreate,
+      await createQueue(
+        interaction.channel,
+        interaction.values[0],
+        interaction.user
+      );
 
-  async interaction => {
+      return interaction.editReply({
+        content: "✅ Queue created."
+      });
+    }
 
-    // SLASH COMMAND
-    if (
-      interaction.isChatInputCommand()
-    ) {
+    if (interaction.customId === "gamemode_select") {
 
-      if (
-        interaction.commandName ===
-        "queuepanel"
-      ) {
+      const profile = profiles[interaction.user.id];
 
-        if (
-          !interaction.member.roles.cache.has(
-            config.TESTER_ROLE_ID
+      if (!profile) {
+        return interaction.reply({
+          content: "❌ You must register first.",
+          ephemeral: true
+        });
+      }
+
+      const member = await interaction.guild.members.fetch(
+        interaction.user.id
+      );
+
+      await giveWaitlistRole(
+        member,
+        interaction.values[0]
+      );
+
+      return interaction.reply({
+        content: `✅ ${interaction.values[0]} role received.`,
+        ephemeral: true
+      });
+    }
+  }
+
+  if (interaction.isButton()) {
+
+    if (interaction.customId === "register") {
+
+      const modal = new ModalBuilder()
+        .setCustomId("register_modal")
+        .setTitle("Register Profile");
+
+      const username = new TextInputBuilder()
+        .setCustomId("username")
+        .setLabel("Minecraft Username")
+        .setStyle(TextInputStyle.Short);
+
+      const account = new TextInputBuilder()
+        .setCustomId("account")
+        .setLabel("Premium/Cracked")
+        .setStyle(TextInputStyle.Short);
+
+      const skin = new TextInputBuilder()
+        .setCustomId("skin")
+        .setLabel("Skin URL")
+        .setRequired(false)
+        .setStyle(TextInputStyle.Short);
+
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(username),
+        new ActionRowBuilder().addComponents(account),
+        new ActionRowBuilder().addComponents(skin)
+      );
+
+      return interaction.showModal(modal);
+    }
+
+    return handleButtons(interaction);
+  }
+
+  if (interaction.isModalSubmit()) {
+
+    if (interaction.customId === "register_modal") {
+
+      profiles[interaction.user.id] = {
+        username:
+          interaction.fields.getTextInputValue(
+            "username"
+          ),
+        account:
+          interaction.fields.getTextInputValue(
+            "account"
+          ),
+        skin:
+          interaction.fields.getTextInputValue(
+            "skin"
           )
-        ) {
+      };
 
-          return interaction.reply({
+      saveProfiles();
 
-            content:
-              "❌ Tester only command.",
-
-            ephemeral: true
-
-          });
-
-        }
-
-        return createQueuePanel(
-          interaction
-        );
-      }
+      return interaction.reply({
+        content: "✅ Profile Registered",
+        ephemeral: true
+      });
     }
-
-    // REGISTER BUTTON
-    if (
-      interaction.isButton()
-    ) {
-
-      if (
-        interaction.customId ===
-        "register"
-      ) {
-
-        return handleRegisterButton(
-          interaction
-        );
-      }
-
-      return handleQueueInteraction(
-        interaction
-      );
-    }
-
-    // REGISTER SELECT MENU
-    if (
-      interaction.isStringSelectMenu()
-    ) {
-
-      if (
-        interaction.customId ===
-        "register_select"
-      ) {
-
-        return handleRegisterMenu(
-          interaction
-        );
-      }
-
-      return handleQueueInteraction(
-        interaction
-      );
-    }
-
-    // REGISTER MODAL
-    if (
-      interaction.isModalSubmit()
-    ) {
-
-      if (
-        interaction.customId ===
-        "register_modal"
-      ) {
-
-        return handleRegisterModal(
-          interaction
-        );
-      }
-    }
-
   }
-);
+});
 
-client.login(config.TOKEN);
+client.login(config.token);
