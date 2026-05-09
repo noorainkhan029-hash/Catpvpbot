@@ -11,44 +11,36 @@ const {
 
 const config = require("./config.js");
 
-const REGISTER_CHANNEL_ID =
-  "1501860819611422801";
+// SAVE REGISTERED USERS
+const registeredUsers = {};
 
-// SAVE USERS
-const profiles = {};
+// 5 DAY COOLDOWN
+const cooldowns = {};
 
-// SEND PANEL
 async function sendRegisterPanel(client) {
 
   const channel =
     await client.channels.fetch(
-      REGISTER_CHANNEL_ID
+      config.REQUEST_CHANNEL_ID
     );
 
-  if (!channel) return;
-
-  // DELETE OLD PANELS
   const messages =
     await channel.messages.fetch({
       limit: 20
     });
 
-  const oldPanels =
-    messages.filter(
+  const existing =
+    messages.find(
       m =>
         m.author.id === client.user.id &&
-        m.embeds.length > 0
+        m.embeds.length > 0 &&
+        m.embeds[0].title?.includes(
+          "PrimeTiers Testing Waitlist"
+        )
     );
 
-  for (const msg of oldPanels.values()) {
+  if (existing) return;
 
-    try {
-      await msg.delete();
-    } catch {}
-
-  }
-
-  // EMBED
   const embed =
     new EmbedBuilder()
 
@@ -59,96 +51,103 @@ async function sendRegisterPanel(client) {
       )
 
       .setDescription(
-`## Step 1: Register Your Profile
-Click the **Register / Update Profile** button to save your IGN and account type.
+`# Step 1: Register Your Profile
 
-## Step 2: Get a Waitlist Role
-After registering, use the dropdown to select a gamemode and receive its waitlist role.
+Click the **Register / Update Profile**
+button to save your IGN and account type.
 
-• **Username:** the account you will be testing on
+# Step 2: Get a Waitlist Role
+
+After registering, use the dropdown
+to select a gamemode and receive
+its waitlist role.
+
+• **Username:** account you test on
 • **Account Type:** Premium or Cracked
 • **Skin URL:** Optional
 
-⚠️ Failure to provide authentic information may result in a denied test.`
+⚠️ Failure to provide authentic
+information may result in denied tests.`
       )
 
       .setFooter({
         text: "MC PVP TIER TEST"
       });
 
-  // BUTTON
   const buttonRow =
-    new ActionRowBuilder().addComponents(
+    new ActionRowBuilder()
 
-      new ButtonBuilder()
-        .setCustomId("register")
-        .setLabel(
-          "Register / Update Profile"
-        )
-        .setStyle(
-          ButtonStyle.Success
-        )
+      .addComponents(
 
-    );
+        new ButtonBuilder()
 
-  // DROPDOWN
+          .setCustomId("register")
+
+          .setLabel(
+            "Register / Update Profile"
+          )
+
+          .setStyle(
+            ButtonStyle.Success
+          )
+      );
+
   const menuRow =
-    new ActionRowBuilder().addComponents(
+    new ActionRowBuilder()
 
-      new StringSelectMenuBuilder()
+      .addComponents(
 
-        .setCustomId(
-          "register_select"
-        )
+        new StringSelectMenuBuilder()
 
-        .setPlaceholder(
-          "Select a gamemode to get the waitlist role"
-        )
+          .setCustomId(
+            "register_select"
+          )
 
-        .addOptions([
-          {
-            label: "Sword",
-            value: "sword"
-          },
-          {
-            label: "Crystal",
-            value: "crystal"
-          },
-          {
-            label: "Nethpot",
-            value: "nethpot"
-          },
-          {
-            label: "Axe",
-            value: "axe"
-          },
-          {
-            label: "Mace",
-            value: "mace"
-          },
-          {
-            label: "SMP",
-            value: "smp"
-          },
-          {
-            label: "Spear Mace",
-            value: "spearmace"
-          }
-        ])
+          .setPlaceholder(
+            "Select a gamemode to get the waitlist role"
+          )
 
-    );
+          .addOptions([
+            {
+              label: "Sword",
+              value: "sword"
+            },
+            {
+              label: "Crystal",
+              value: "crystal"
+            },
+            {
+              label: "Nethpot",
+              value: "nethpot"
+            },
+            {
+              label: "Axe",
+              value: "axe"
+            },
+            {
+              label: "Mace",
+              value: "mace"
+            },
+            {
+              label: "SMP",
+              value: "smp"
+            }
+          ])
+      );
 
-  // SEND
   await channel.send({
+
     embeds: [embed],
+
     components: [
       buttonRow,
       menuRow
     ]
+
   });
 }
 
-// REGISTER BUTTON
+// BUTTON
 async function handleRegisterButton(
   interaction
 ) {
@@ -164,12 +163,11 @@ async function handleRegisterButton(
         "Register Profile"
       );
 
-  // USERNAME
   const username =
     new TextInputBuilder()
 
       .setCustomId(
-        "username"
+        "minecraft_username"
       )
 
       .setLabel(
@@ -182,8 +180,7 @@ async function handleRegisterButton(
 
       .setRequired(true);
 
-  // ACCOUNT TYPE
-  const accountType =
+  const account =
     new TextInputBuilder()
 
       .setCustomId(
@@ -200,8 +197,7 @@ async function handleRegisterButton(
 
       .setRequired(true);
 
-  // SKIN URL
-  const skinUrl =
+  const skin =
     new TextInputBuilder()
 
       .setCustomId(
@@ -225,16 +221,15 @@ async function handleRegisterButton(
     ),
 
     new ActionRowBuilder().addComponents(
-      accountType
+      account
     ),
 
     new ActionRowBuilder().addComponents(
-      skinUrl
+      skin
     )
-
   );
 
-  return interaction.showModal(
+  await interaction.showModal(
     modal
   );
 }
@@ -246,37 +241,37 @@ async function handleRegisterModal(
 
   const username =
     interaction.fields.getTextInputValue(
-      "username"
+      "minecraft_username"
     );
 
-  const accountType =
+  const account =
     interaction.fields.getTextInputValue(
       "account_type"
     );
 
-  const skinUrl =
+  const skin =
     interaction.fields.getTextInputValue(
       "skin_url"
     );
 
-  // SAVE PROFILE
-  profiles[
+  // SAVE USER
+  registeredUsers[
     interaction.user.id
   ] = {
 
     username,
-    accountType,
-    skinUrl
+    account,
+    skin
 
   };
 
-  return interaction.reply({
+  await interaction.reply({
 
     content:
 `✅ Profile Registered
 
 👤 Username: ${username}
-📦 Account Type: ${accountType}
+📦 Account Type: ${account}
 🖼️ Skin URL Saved Successfully.`,
 
     ephemeral: true
@@ -284,17 +279,17 @@ async function handleRegisterModal(
   });
 }
 
-// WAITLIST ROLE
+// SELECT MENU
 async function handleRegisterMenu(
   interaction
 ) {
 
-  // CHECK PROFILE
-  if (
-    !profiles[
+  const userData =
+    registeredUsers[
       interaction.user.id
-    ]
-  ) {
+    ];
+
+  if (!userData) {
 
     return interaction.reply({
 
@@ -304,29 +299,48 @@ async function handleRegisterMenu(
       ephemeral: true
 
     });
-
   }
 
   const gamemode =
     interaction.values[0];
 
+  // COOLDOWN
+  if (
+    cooldowns[
+      `${interaction.user.id}_${gamemode}`
+    ]
+  ) {
+
+    const expire =
+      cooldowns[
+        `${interaction.user.id}_${gamemode}`
+      ];
+
+    if (
+      Date.now() < expire
+    ) {
+
+      return interaction.reply({
+
+        content:
+          "❌ 5-day cooldown active.",
+
+        ephemeral: true
+
+      });
+    }
+  }
+
+  cooldowns[
+    `${interaction.user.id}_${gamemode}`
+  ] =
+    Date.now() +
+    5 * 24 * 60 * 60 * 1000;
+
   const roleId =
     config.GAME_ROLES[
       gamemode
     ];
-
-  if (!roleId) {
-
-    return interaction.reply({
-
-      content:
-        "❌ Role not configured.",
-
-      ephemeral: true
-
-    });
-
-  }
 
   const role =
     interaction.guild.roles.cache.get(
@@ -343,18 +357,16 @@ async function handleRegisterMenu(
       ephemeral: true
 
     });
-
   }
 
-  // ADD ROLE
   await interaction.member.roles.add(
     role
   );
 
-  return interaction.reply({
+  await interaction.reply({
 
     content:
-      `✅ You received the ${role.name} role.`,
+`✅ ${gamemode.toUpperCase()} waitlist role received.`,
 
     ephemeral: true
 
@@ -364,8 +376,11 @@ async function handleRegisterMenu(
 module.exports = {
 
   sendRegisterPanel,
+
   handleRegisterButton,
-  handleRegisterModal,
-  handleRegisterMenu
+
+  handleRegisterMenu,
+
+  handleRegisterModal
 
 };
