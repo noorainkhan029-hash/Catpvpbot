@@ -7,8 +7,7 @@ const {
   Events
 } = require("discord.js");
 
-const config =
-  require("./config.js");
+const config = require("./config.js");
 
 const {
   handleQueueInteraction,
@@ -21,14 +20,13 @@ const {
   handleRegisterMenu
 } = require("./register.js");
 
-const client =
-  new Client({
-    intents: [
-      GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildMessages,
-      GatewayIntentBits.GuildMembers
-    ]
-  });
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildMembers
+  ]
+});
 
 client.once(
   Events.ClientReady,
@@ -38,7 +36,7 @@ client.once(
       `${client.user.tag} online`
     );
 
-    // COMMANDS
+    // SLASH COMMANDS
     const commands = [
 
       new SlashCommandBuilder()
@@ -53,12 +51,11 @@ client.once(
       cmd.toJSON()
     );
 
-    const rest =
-      new REST({
-        version: "10"
-      }).setToken(
-        config.TOKEN
-      );
+    const rest = new REST({
+      version: "10"
+    }).setToken(
+      config.TOKEN
+    );
 
     try {
 
@@ -76,17 +73,27 @@ client.once(
       );
 
     } catch (err) {
+
       console.log(err);
+
     }
 
-    // SEND REGISTER PANEL
-    await sendRegisterPanel(
-      client
-    );
+    // REGISTER PANEL
+    try {
 
-    console.log(
-      "✅ Register panel sent"
-    );
+      await sendRegisterPanel(
+        client
+      );
+
+      console.log(
+        "✅ Register panel sent"
+      );
+
+    } catch (err) {
+
+      console.log(err);
+
+    }
   }
 );
 
@@ -95,44 +102,42 @@ client.on(
   Events.InteractionCreate,
   async interaction => {
 
-    // SLASH COMMANDS
-    if (
-      interaction.isChatInputCommand()
-    ) {
+    try {
 
-      // /queuepanel
+      // SLASH COMMAND
       if (
-        interaction.commandName ===
-        "queuepanel"
+        interaction.isChatInputCommand()
       ) {
 
         if (
-          !interaction.member.roles.cache.has(
-            config.TESTER_ROLE_ID
-          )
+          interaction.commandName ===
+          "queuepanel"
         ) {
 
-          return interaction.reply({
-            content:
-              "❌ Tester only command.",
-            ephemeral: true
-          });
+          if (
+            !interaction.member.roles.cache.has(
+              config.TESTER_ROLE_ID
+            )
+          ) {
+
+            return interaction.reply({
+              content:
+                "❌ Tester only command.",
+              ephemeral: true
+            });
+          }
+
+          return createQueuePanel(
+            interaction
+          );
         }
-
-        return createQueuePanel(
-          interaction
-        );
       }
-    }
 
-    // REGISTER BUTTON
-    if (
-      interaction.isButton()
-    ) {
-
+      // REGISTER BUTTON
       if (
+        interaction.isButton() &&
         interaction.customId ===
-        "register"
+          "register"
       ) {
 
         return handleRegisterButton(
@@ -140,8 +145,24 @@ client.on(
         );
       }
 
-      // QUEUE BUTTONS
+      // REGISTER MENU
       if (
+        interaction.isStringSelectMenu() &&
+        interaction.customId ===
+          "register_select"
+      ) {
+
+        return handleRegisterMenu(
+          interaction
+        );
+      }
+
+      // QUEUE SYSTEM
+      if (
+
+        interaction.customId ===
+          "queue_gamemode_select" ||
+
         interaction.customId ===
           "join_queue" ||
 
@@ -153,39 +174,29 @@ client.on(
 
         interaction.customId ===
           "close_queue"
+
       ) {
 
         return handleQueueInteraction(
           interaction
         );
       }
-    }
 
-    // SELECT MENUS
-    if (
-      interaction.isStringSelectMenu()
-    ) {
+    } catch (err) {
 
-      // REGISTER MENU
+      console.log(err);
+
       if (
-        interaction.customId ===
-        "register_select"
+        !interaction.replied &&
+        !interaction.deferred
       ) {
 
-        return handleRegisterMenu(
-          interaction
-        );
-      }
+        interaction.reply({
+          content:
+            "❌ Error happened.",
+          ephemeral: true
+        });
 
-      // QUEUE MENU
-      if (
-        interaction.customId ===
-        "queue_gamemode_select"
-      ) {
-
-        return handleQueueInteraction(
-          interaction
-        );
       }
     }
   }
