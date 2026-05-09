@@ -12,7 +12,7 @@ const {
   Events
 } = require("discord.js");
 
-const TOKEN = "PMTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME";
+const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME";
 const CLIENT_ID = "1501211350464991363";
 
 const TESTER_ROLE_ID = "1501510241928609863";
