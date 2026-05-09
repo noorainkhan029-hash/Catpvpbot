@@ -9,29 +9,30 @@ const {
 const queues = {};
 
 function createButtons() {
-  return new ActionRowBuilder().addComponents(
 
-    new ButtonBuilder()
-      .setCustomId("join_queue")
-      .setLabel("Join")
-      .setStyle(ButtonStyle.Success),
+  return new ActionRowBuilder()
+    .addComponents(
 
-    new ButtonBuilder()
-      .setCustomId("leave_queue")
-      .setLabel("Leave")
-      .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId("join_queue")
+        .setLabel("Join")
+        .setStyle(ButtonStyle.Success),
 
-    new ButtonBuilder()
-      .setCustomId("next_queue")
-      .setLabel("Next")
-      .setStyle(ButtonStyle.Primary),
+      new ButtonBuilder()
+        .setCustomId("leave_queue")
+        .setLabel("Leave")
+        .setStyle(ButtonStyle.Secondary),
 
-    new ButtonBuilder()
-      .setCustomId("close_queue")
-      .setLabel("Close")
-      .setStyle(ButtonStyle.Danger)
+      new ButtonBuilder()
+        .setCustomId("next_queue")
+        .setLabel("Next")
+        .setStyle(ButtonStyle.Primary),
 
-  );
+      new ButtonBuilder()
+        .setCustomId("close_queue")
+        .setLabel("Close")
+        .setStyle(ButtonStyle.Danger)
+    );
 }
 
 function createQueueEmbed(queue) {
@@ -55,7 +56,7 @@ ${
 }
 
 🧑‍💻 Active Tester
-${queue.tester || "None"}
+${queue.tester}
 
 🕒 Last Refresh
 <t:${Math.floor(Date.now() / 1000)}:T>`
@@ -66,7 +67,6 @@ ${queue.tester || "None"}
     });
 }
 
-// CREATE PANEL
 async function createQueuePanel(
   interaction
 ) {
@@ -85,46 +85,47 @@ async function createQueuePanel(
   }
 
   const menu =
-    new ActionRowBuilder().addComponents(
+    new ActionRowBuilder()
+      .addComponents(
 
-      new StringSelectMenuBuilder()
-        .setCustomId(
-          "queue_gamemode_select"
-        )
-        .setPlaceholder(
-          "Select Gamemode"
-        )
-        .addOptions([
-          {
-            label: "Sword",
-            value: "sword"
-          },
-          {
-            label: "Crystal",
-            value: "crystal"
-          },
-          {
-            label: "Nethpot",
-            value: "nethpot"
-          },
-          {
-            label: "Axe",
-            value: "axe"
-          },
-          {
-            label: "Mace",
-            value: "mace"
-          },
-          {
-            label: "SMP",
-            value: "smp"
-          },
-          {
-            label: "Spear Mace",
-            value: "spearmace"
-          }
-        ])
-    );
+        new StringSelectMenuBuilder()
+          .setCustomId(
+            "queue_gamemode_select"
+          )
+          .setPlaceholder(
+            "Select Gamemode"
+          )
+          .addOptions([
+            {
+              label: "Sword",
+              value: "sword"
+            },
+            {
+              label: "Crystal",
+              value: "crystal"
+            },
+            {
+              label: "Nethpot",
+              value: "nethpot"
+            },
+            {
+              label: "Axe",
+              value: "axe"
+            },
+            {
+              label: "Mace",
+              value: "mace"
+            },
+            {
+              label: "SMP",
+              value: "smp"
+            },
+            {
+              label: "Spear Mace",
+              value: "spearmace"
+            }
+          ])
+      );
 
   return interaction.reply({
     content:
@@ -134,17 +135,20 @@ async function createQueuePanel(
   });
 }
 
-// HANDLE BUTTONS + MENU
 async function handleQueueInteraction(
   interaction
 ) {
 
-  // GAMEMODE SELECT
+  // CREATE QUEUE
   if (
     interaction.isStringSelectMenu() &&
     interaction.customId ===
       "queue_gamemode_select"
   ) {
+
+    await interaction.deferReply({
+      ephemeral: true
+    });
 
     const mode =
       interaction.values[0];
@@ -161,7 +165,9 @@ async function handleQueueInteraction(
         embeds: [
           createQueueEmbed(queue)
         ],
-        components: [createButtons()]
+        components: [
+          createButtons()
+        ]
       });
 
     queue.message = msg;
@@ -170,10 +176,9 @@ async function handleQueueInteraction(
       interaction.channel.id
     ] = queue;
 
-    return interaction.reply({
+    return interaction.editReply({
       content:
-        `✅ ${mode} queue created.`,
-      ephemeral: true
+        `✅ ${mode} queue created.`
     });
   }
 
@@ -267,16 +272,19 @@ async function handleQueueInteraction(
     });
   }
 
-  // UPDATE QUEUE
+  // UPDATE
   await queue.message.edit({
     embeds: [
       createQueueEmbed(queue)
     ],
-    components: [createButtons()]
+    components: [
+      createButtons()
+    ]
   });
 
   return interaction.reply({
-    content: "✅ Updated.",
+    content:
+      "✅ Queue updated.",
     ephemeral: true
   });
 }
