@@ -1,14 +1,14 @@
 const {
-    Client,
-    GatewayIntentBits,
-    SlashCommandBuilder,
-    Routes,
-    REST,
-    EmbedBuilder,
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    Events
+  Client,
+  GatewayIntentBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  Events
 } = require("discord.js");
 
 const TOKEN = "MTUwMTIxMTM1MDQ2NDk5MTM2Mw.Gb75Mh.RZnipt5aISPqmfoV7xRguLd6Jmtd-Sj8jbopME";
@@ -17,274 +17,297 @@ const CLIENT_ID = "1501211350464991363";
 const TESTER_ROLE_ID = "1501510241928609863";
 
 const client = new Client({
-    intents: [GatewayIntentBits.Guilds]
+  intents: [GatewayIntentBits.Guilds]
 });
 
 let queue = [];
 let queueOpen = false;
-let activeTester = "None";
+let activeTester = null;
 
-function createQueueEmbed() {
+function queueEmbed() {
 
-    const queueList =
-        queue.length > 0
+  return new EmbedBuilder()
+    .setColor("Green")
+    .setTitle("✅ Sword Tester Available!")
+    .setDescription("The queue is now open and updates in real-time.")
+    .addFields(
+      {
+        name: "📋 Queue",
+        value:
+          queue.length > 0
             ? queue.map((u, i) => `${i + 1}. <@${u}>`).join("\n")
-            : "No players yet.";
+            : "No players yet."
+      },
+      {
+        name: "🧑‍💻 Active Tester",
+        value: activeTester ? `<@${activeTester}>` : "None"
+      },
+      {
+        name: "🕒 Last Refresh",
+        value: `<t:${Math.floor(Date.now() / 1000)}:T>`
+      }
+    )
+    .setFooter({
+      text: `PrimeTiers Queue | ${queue.length} Players`
+    });
 
-    return new EmbedBuilder()
-        .setColor("Green")
-        .setTitle("✅ Sword Tester Available!")
-        .setDescription("The queue is now open and updates in real-time.")
-        .addFields(
-            {
-                name: "📋 Queue",
-                value: queueList
-            },
-            {
-                name: "🧑‍💻 Active Tester",
-                value: activeTester
-            },
-            {
-                name: "🕒 Last Refresh",
-                value: `<t:${Math.floor(Date.now() / 1000)}:T>`
-            }
-        )
-        .setFooter({
-            text: `PrimeTiers Queue | ${queue.length} Players`
-        });
 }
 
-function createButtons() {
+function queueButtons() {
 
-    return new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-            .setCustomId("join_queue")
-            .setLabel("Join")
-            .setStyle(ButtonStyle.Success),
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("join")
+      .setLabel("Join")
+      .setStyle(ButtonStyle.Success),
 
-        new ButtonBuilder()
-            .setCustomId("leave_queue")
-            .setLabel("Leave")
-            .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("leave")
+      .setLabel("Leave")
+      .setStyle(ButtonStyle.Secondary),
 
-        new ButtonBuilder()
-            .setCustomId("next_queue")
-            .setLabel("Next")
-            .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId("next")
+      .setLabel("Next")
+      .setStyle(ButtonStyle.Primary),
 
-        new ButtonBuilder()
-            .setCustomId("close_queue")
-            .setLabel("Close")
-            .setStyle(ButtonStyle.Danger)
-    );
+    new ButtonBuilder()
+      .setCustomId("close")
+      .setLabel("Close")
+      .setStyle(ButtonStyle.Danger)
+  );
+
 }
 
 client.once("ready", async () => {
 
-    console.log(`${client.user.tag} online`);
+  console.log(`${client.user.tag} online`);
 
-    const commands = [
-        new SlashCommandBuilder()
-            .setName("ping")
-            .setDescription("Ping command"),
+  const commands = [
+    new SlashCommandBuilder()
+      .setName("ping")
+      .setDescription("Ping bot"),
 
-        new SlashCommandBuilder()
-            .setName("queuepanel")
-            .setDescription("Open queue panel")
-    ].map(cmd => cmd.toJSON());
+    new SlashCommandBuilder()
+      .setName("queuepanel")
+      .setDescription("Open queue panel")
+  ].map(cmd => cmd.toJSON());
 
-    const rest = new REST({ version: "10" }).setToken(TOKEN);
+  const rest = new REST({ version: "10" }).setToken(TOKEN);
 
-    try {
+  try {
 
-        const guilds = await client.guilds.fetch();
+    const guilds = await client.guilds.fetch();
 
-        for (const guild of guilds.values()) {
+    for (const guild of guilds.values()) {
 
-            await rest.put(
-                Routes.applicationGuildCommands(CLIENT_ID, guild.id),
-                { body: commands }
-            );
-        }
+      await rest.put(
+        Routes.applicationGuildCommands(CLIENT_ID, guild.id),
+        { body: commands }
+      );
 
-        console.log("✅ Commands registered");
-
-    } catch (err) {
-        console.log(err);
     }
+
+    console.log("✅ Commands registered");
+
+  } catch (err) {
+    console.log(err);
+  }
+
 });
 
 client.on(Events.InteractionCreate, async interaction => {
 
-    // SLASH COMMANDS
-    if (interaction.isChatInputCommand()) {
+  // COMMANDS
+  if (interaction.isChatInputCommand()) {
 
-        // PING
-        if (interaction.commandName === "ping") {
+    if (interaction.commandName === "ping") {
 
-            return interaction.reply("🏓 Pong!");
-        }
+      return interaction.reply("🏓 Pong!");
 
-        // QUEUE PANEL
-        if (interaction.commandName === "queuepanel") {
-
-            if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
-                return interaction.reply({
-                    content: "❌ Only testers can open queue.",
-                    ephemeral: true
-                });
-            }
-
-            queue = [];
-            queueOpen = true;
-            activeTester = `<@${interaction.user.id}>`;
-
-            await interaction.channel.send({
-                embeds: [createQueueEmbed()],
-                components: [createButtons()]
-            });
-
-            return interaction.reply({
-                content: "✅ Queue created",
-                ephemeral: true
-            });
-        }
     }
 
-    // BUTTONS
-    if (interaction.isButton()) {
+    if (interaction.commandName === "queuepanel") {
 
-        // JOIN QUEUE
-        if (interaction.customId === "join_queue") {
+      if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
 
-            if (!queueOpen) {
-                return interaction.reply({
-                    content: "❌ Queue closed.",
-                    ephemeral: true
-                });
-            }
+        return interaction.reply({
+          content: "❌ Only testers can create queue.",
+          ephemeral: true
+        });
 
-            // TESTER CANNOT JOIN
-            if (interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
-                return interaction.reply({
-                    content: "❌ Testers cannot join queue.",
-                    ephemeral: true
-                });
-            }
+      }
 
-            if (queue.includes(interaction.user.id)) {
-                return interaction.reply({
-                    content: "❌ Already in queue.",
-                    ephemeral: true
-                });
-            }
+      queue = [];
+      queueOpen = true;
+      activeTester = interaction.user.id;
 
-            queue.push(interaction.user.id);
+      await interaction.channel.send({
+        embeds: [queueEmbed()],
+        components: [queueButtons()]
+      });
 
-            await interaction.message.edit({
-                embeds: [createQueueEmbed()],
-                components: [createButtons()]
-            });
+      return interaction.reply({
+        content: "✅ Queue created",
+        ephemeral: true
+      });
 
-            return interaction.reply({
-                content: "✅ Joined queue",
-                ephemeral: true
-            });
-        }
+    }
 
-        // LEAVE QUEUE
-        if (interaction.customId === "leave_queue") {
+  }
 
-            if (!queue.includes(interaction.user.id)) {
-                return interaction.reply({
-                    content: "❌ You are not in queue.",
-                    ephemeral: true
-                });
-            }
+  // BUTTONS
+  if (interaction.isButton()) {
 
-            queue = queue.filter(id => id !== interaction.user.id);
+    // JOIN
+    if (interaction.customId === "join") {
 
-            await interaction.message.edit({
-                embeds: [createQueueEmbed()],
-                components: [createButtons()]
-            });
+      if (!queueOpen) {
 
-            return interaction.reply({
-                content: "✅ Left queue",
-                ephemeral: true
-            });
-        }
+        return interaction.reply({
+          content: "❌ Queue closed.",
+          ephemeral: true
+        });
 
-        // NEXT PLAYER
-        if (interaction.customId === "next_queue") {
+      }
 
-            if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
-                return interaction.reply({
-                    content: "❌ Only testers can use this.",
-                    ephemeral: true
-                });
-            }
+      if (interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
 
-            if (queue.length === 0) {
-                return interaction.reply({
-                    content: "❌ Queue empty",
-                    ephemeral: true
-                });
-            }
+        return interaction.reply({
+          content: "❌ Testers cannot join queue.",
+          ephemeral: true
+        });
 
-            const nextPlayer = queue.shift();
+      }
 
-            await interaction.message.edit({
-                embeds: [createQueueEmbed()],
-                components: [createButtons()]
-            });
+      if (queue.includes(interaction.user.id)) {
 
-            return interaction.reply({
-                content: `✅ Next player: <@${nextPlayer}>`,
-                ephemeral: false
-            });
-        }
+        return interaction.reply({
+          content: "❌ Already in queue.",
+          ephemeral: true
+        });
 
-        // CLOSE QUEUE
-        if (interaction.customId === "close_queue") {
+      }
 
-            if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
-                return interaction.reply({
-                    content: "❌ Only testers can close queue.",
-                    ephemeral: true
-                });
-            }
+      queue.push(interaction.user.id);
 
-            queueOpen = false;
-            queue = [];
-            activeTester = "None";
+      await interaction.message.edit({
+        embeds: [queueEmbed()],
+        components: [queueButtons()]
+      });
 
-            const closedEmbed = new EmbedBuilder()
-                .setColor("Red")
-                .setTitle("🔒 Mace Queue Closed")
-                .setDescription(
-`This testing session has ended. You will be notified here when a new queue opens.
+      return interaction.reply({
+        content: "✅ Joined queue",
+        ephemeral: true
+      });
 
-📋 **Reason**
-Queue manually ended by command
+    }
 
-⏰ **Session Ended**
+    // LEAVE
+    if (interaction.customId === "leave") {
+
+      if (!queue.includes(interaction.user.id)) {
+
+        return interaction.reply({
+          content: "❌ You are not in queue.",
+          ephemeral: true
+        });
+
+      }
+
+      queue = queue.filter(id => id !== interaction.user.id);
+
+      await interaction.message.edit({
+        embeds: [queueEmbed()],
+        components: [queueButtons()]
+      });
+
+      return interaction.reply({
+        content: "✅ Left queue",
+        ephemeral: true
+      });
+
+    }
+
+    // NEXT
+    if (interaction.customId === "next") {
+
+      if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
+
+        return interaction.reply({
+          content: "❌ Only testers can use next.",
+          ephemeral: true
+        });
+
+      }
+
+      if (queue.length === 0) {
+
+        return interaction.reply({
+          content: "❌ Queue empty",
+          ephemeral: true
+        });
+
+      }
+
+      const nextPlayer = queue.shift();
+
+      await interaction.message.edit({
+        embeds: [queueEmbed()],
+        components: [queueButtons()]
+      });
+
+      return interaction.reply({
+        content: `✅ Next player: <@${nextPlayer}>`
+      });
+
+    }
+
+    // CLOSE
+    if (interaction.customId === "close") {
+
+      if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
+
+        return interaction.reply({
+          content: "❌ Only testers can close queue.",
+          ephemeral: true
+        });
+
+      }
+
+      queueOpen = false;
+      queue = [];
+      activeTester = null;
+
+      const closedEmbed = new EmbedBuilder()
+        .setColor("Red")
+        .setTitle("🔒 Sword Queue Closed")
+        .setDescription(
+`This testing session has ended.
+
+📋 Reason
+Queue manually ended by tester
+
+⏰ Session Ended
 <t:${Math.floor(Date.now() / 1000)}:F>
 
-*Thank you for testing!*`
-                );
+Thank you for testing!`
+        );
 
-            await interaction.message.edit({
-                embeds: [closedEmbed],
-                components: []
-            });
+      await interaction.message.edit({
+        embeds: [closedEmbed],
+        components: []
+      });
 
-            return interaction.reply({
-                content: "🔒 Queue closed",
-                ephemeral: true
-            });
-        }
+      return interaction.reply({
+        content: "🔒 Queue closed",
+        ephemeral: true
+      });
+
     }
+
+  }
+
 });
 
 client.login(TOKEN);
