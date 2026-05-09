@@ -2,13 +2,15 @@ const {
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
-  ButtonStyle
+  ButtonStyle,
+  StringSelectMenuBuilder
 } = require("discord.js");
 
 const queues = {};
 
 function createButtons() {
   return new ActionRowBuilder().addComponents(
+
     new ButtonBuilder()
       .setCustomId("join_queue")
       .setLabel("Join")
@@ -28,6 +30,7 @@ function createButtons() {
       .setCustomId("close_queue")
       .setLabel("Close")
       .setStyle(ButtonStyle.Danger)
+
   );
 }
 
@@ -36,7 +39,7 @@ function createQueueEmbed(queue) {
   return new EmbedBuilder()
     .setColor("Green")
     .setTitle(
-      "✅ Sword Tester Available!"
+      `✅ ${queue.mode.toUpperCase()} Tester Available!`
     )
     .setDescription(
 `📋 Queue
@@ -63,39 +66,116 @@ ${queue.tester || "None"}
     });
 }
 
+// CREATE PANEL
 async function createQueuePanel(
   interaction
 ) {
 
-  const queue = {
-    players: [],
-    tester: interaction.user.username
-  };
-
-  const msg =
-    await interaction.channel.send({
-      embeds: [
-        createQueueEmbed(queue)
-      ],
-      components: [createButtons()]
+  // PREVENT DUPLICATE
+  if (
+    queues[
+      interaction.channel.id
+    ]
+  ) {
+    return interaction.reply({
+      content:
+        "❌ Queue already exists in this channel.",
+      ephemeral: true
     });
+  }
 
-  queue.message = msg;
+  const menu =
+    new ActionRowBuilder().addComponents(
 
-  queues[
-    interaction.channel.id
-  ] = queue;
+      new StringSelectMenuBuilder()
+        .setCustomId(
+          "queue_gamemode_select"
+        )
+        .setPlaceholder(
+          "Select Gamemode"
+        )
+        .addOptions([
+          {
+            label: "Sword",
+            value: "sword"
+          },
+          {
+            label: "Crystal",
+            value: "crystal"
+          },
+          {
+            label: "Nethpot",
+            value: "nethpot"
+          },
+          {
+            label: "Axe",
+            value: "axe"
+          },
+          {
+            label: "Mace",
+            value: "mace"
+          },
+          {
+            label: "SMP",
+            value: "smp"
+          },
+          {
+            label: "Spear Mace",
+            value: "spearmace"
+          }
+        ])
+    );
 
   return interaction.reply({
     content:
-      "✅ Queue panel created.",
+      "Select queue gamemode.",
+    components: [menu],
     ephemeral: true
   });
 }
 
+// HANDLE BUTTONS + MENU
 async function handleQueueInteraction(
   interaction
 ) {
+
+  // GAMEMODE SELECT
+  if (
+    interaction.isStringSelectMenu() &&
+    interaction.customId ===
+      "queue_gamemode_select"
+  ) {
+
+    const mode =
+      interaction.values[0];
+
+    const queue = {
+      mode,
+      players: [],
+      tester:
+        interaction.user.username
+    };
+
+    const msg =
+      await interaction.channel.send({
+        embeds: [
+          createQueueEmbed(queue)
+        ],
+        components: [createButtons()]
+      });
+
+    queue.message = msg;
+
+    queues[
+      interaction.channel.id
+    ] = queue;
+
+    return interaction.reply({
+      content:
+        `✅ ${mode} queue created.`,
+      ephemeral: true
+    });
+  }
 
   const queue =
     queues[
@@ -105,7 +185,7 @@ async function handleQueueInteraction(
   if (!queue) {
     return interaction.reply({
       content:
-        "❌ Queue closed.",
+        "❌ Queue not found.",
       ephemeral: true
     });
   }
@@ -171,7 +251,7 @@ async function handleQueueInteraction(
         new EmbedBuilder()
           .setColor("Red")
           .setTitle(
-            "🔒 SWORD Queue Closed"
+            `🔒 ${queue.mode.toUpperCase()} Queue Closed`
           )
           .setDescription(
             "This testing session has ended."
@@ -187,6 +267,7 @@ async function handleQueueInteraction(
     });
   }
 
+  // UPDATE QUEUE
   await queue.message.edit({
     embeds: [
       createQueueEmbed(queue)
