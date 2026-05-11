@@ -1,11 +1,14 @@
 {
-  "name": "mc-pvp-tier-test",
+  "name": "prime-tiers-bot",
   "version": "1.0.0",
+  "description": "PrimeTiers Style Queue Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "discord.js": "^14.15.3"
+    "discord.js": "^14.15.3",
+    "dotenv": "^16.4.5",
+    "mongoose": "^8.5.1"
   }
 }
