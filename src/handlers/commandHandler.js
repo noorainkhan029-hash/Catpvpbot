@@ -17,8 +17,9 @@ module.exports = (client) => {
 
       const command = require(`../commands/${folder}/${file}`);
 
-      client.commands.set(command.data.name, command);
+      if (!command.data) continue;
 
+client.commands.set(command.data.name, command);
       console.log(`✅ Loaded command: ${command.data.name}`);
     }
   }
