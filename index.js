@@ -3,7 +3,6 @@ require("dotenv").config();
 const {
   Client,
   GatewayIntentBits,
-  Partials,
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
@@ -12,303 +11,306 @@ const {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
-  PermissionsBitField,
-  Events
+  PermissionsBitField
 } = require("discord.js");
 
 const mongoose = require("mongoose");
-const Profile = require("./profileSchema");
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.MessageContent
-  ],
-  partials: [Partials.Channel]
+    GatewayIntentBits.GuildMessages
+  ]
 });
+
+// =========================
+// MONGODB
+// =========================
 
 mongoose.connect(process.env.MONGO_URI)
 .then(() => console.log("✅ MongoDB Connected"))
 .catch(err => console.log(err));
 
-// ROLE IDS
-const roles = {
-  crystal: "1501872130953052331",
-  nethpot: "1501876278536573108",
-  smp: "1501876369477472439",
-  sword: "1501876660272631889",
-  axe: "1501876832440422564",
-  mace: "1501876948975095852",
-  spearmace: "1501877128155631646"
-};
+// =========================
+// PROFILE SCHEMA
+// =========================
 
-// TESTER ROLE
-const testerRole = "1501510241928609863";
+const profileSchema = new mongoose.Schema({
+  userId: String,
+  ign: String,
+  accountType: String,
+  skinUrl: String
+});
 
-// QUEUE SYSTEM
+const Profile = mongoose.model("Profile", profileSchema);
+
+// =========================
+// QUEUES
+// =========================
+
 const queues = {
+  sword: [],
+  mace: [],
   crystal: [],
   nethpot: [],
   smp: [],
-  sword: [],
   axe: [],
-  mace: [],
   spearmace: []
 };
 
-client.once("ready", () => {
-  console.log(`✅ ${client.user.tag} Online`);
+// =========================
+// ROLE IDS
+// =========================
+
+const roles = {
+  sword: "1501876660272631889",
+  mace: "1501876948975095852",
+  crystal: "1501872130953052331",
+  nethpot: "1501876278536573108",
+  smp: "1501876369477472439",
+  axe: "1501876832440422564",
+  spearmace: "1501877128155631646"
+};
+
+// =========================
+// WAITLIST CHANNEL IDS
+// =========================
+
+const waitlistChannels = {
+  sword: "1501876088605773934",
+  mace: "1501876037443911800",
+  crystal: "1501875818224423093",
+  nethpot: "1501875903846682634",
+  smp: "1501876179043483648",
+  axe: "1501875962655146014",
+  spearmace: "1501878748285239346"
+};
+
+// =========================
+// TESTER ROLE
+// =========================
+
+const TESTER_ROLE_ID = "PUT_TESTER_ROLE_ID";
+
+// =========================
+// READY
+// =========================
+
+client.once("ready", async () => {
+
+  console.log(`${client.user.tag} Online`);
+
+  await client.application.commands.set([
+    {
+      name: "setupqueue",
+      description: "Setup PrimeTiers queue panel"
+    },
+    {
+      name: "setupregister",
+      description: "Setup register panel"
+    }
+  ]);
+
+  console.log("✅ Slash Commands Registered");
 });
 
-// PANEL COMMAND
-client.on("messageCreate", async (message) => {
-
-  if (message.author.bot) return;
-
-  if (message.content === "!panel") {
-
-    const embed = new EmbedBuilder()
-      .setColor("#8b5cf6")
-      .setTitle("📋 PrimeTiers Testing Waitlist & Roles")
-      .setDescription(
-`**Step 1: Register Your Profile**
-Click the button below to register your Minecraft profile.
-
-**Step 2: Get Queue Roles**
-Select a gamemode from the dropdown.
-
-⚠️ Failure to provide correct information may result in denied tests.`
-      )
-      .setFooter({ text: "PrimeTiers Queue System" });
-
-    const registerButton = new ButtonBuilder()
-      .setCustomId("register_profile")
-      .setLabel("Register / Update Profile")
-      .setStyle(ButtonStyle.Success);
-
-    const queueButton = new ButtonBuilder()
-      .setCustomId("queue_panel")
-      .setLabel("Open Queue Panel")
-      .setStyle(ButtonStyle.Primary);
-
-    const row1 = new ActionRowBuilder().addComponents(
-      registerButton,
-      queueButton
-    );
-
-    const menu = new StringSelectMenuBuilder()
-      .setCustomId("role_select")
-      .setPlaceholder("🔨 Select Waitlist Roles")
-      .addOptions([
-        {
-          label: "Axe & Shield",
-          emoji: "🪓",
-          description: "Receive Axe Queue Role",
-          value: "axe"
-        },
-        {
-          label: "Neth Pot",
-          emoji: "🧪",
-          description: "Receive NethPot Queue Role",
-          value: "nethpot"
-        },
-        {
-          label: "Dia Pot",
-          emoji: "💎",
-          description: "Receive Crystal Queue Role",
-          value: "crystal"
-        },
-        {
-          label: "SMP Kit",
-          emoji: "🌿",
-          description: "Receive SMP Queue Role",
-          value: "smp"
-        },
-        {
-          label: "Mace",
-          emoji: "🔨",
-          description: "Receive Mace Queue Role",
-          value: "mace"
-        },
-        {
-          label: "Sword",
-          emoji: "⚔️",
-          description: "Receive Sword Queue Role",
-          value: "sword"
-        },
-        {
-          label: "Spear & Mace",
-          emoji: "🛡️",
-          description: "Receive SpearMace Queue Role",
-          value: "spearmace"
-        }
-      ]);
-
-    const row2 = new ActionRowBuilder().addComponents(menu);
-
-    await message.channel.send({
-      embeds: [embed],
-      components: [row1, row2]
-    });
-  }
-});
-
+// =========================
 // INTERACTIONS
-client.on(Events.InteractionCreate, async (interaction) => {
+// =========================
 
-  // REGISTER BUTTON
-  if (interaction.isButton()) {
+client.on("interactionCreate", async (interaction) => {
 
-    // OPEN REGISTER
-    if (interaction.customId === "register_profile") {
+  // =========================
+  // SLASH COMMANDS
+  // =========================
+
+  if (interaction.isChatInputCommand()) {
+
+    // =========================
+    // SETUP REGISTER PANEL
+    // =========================
+
+    if (interaction.commandName === "setupregister") {
 
       const embed = new EmbedBuilder()
-        .setColor("Blurple")
-        .setTitle("📝 Profile Registration — Step 1/2")
-        .setDescription("Select your account type below.");
+        .setColor("#8b5cf6")
+        .setTitle("📋 PrimeTiers Testing Waitlist & Roles")
+        .setDescription(
+`### Step 1: Register Your Profile
+Click the button below to register your Minecraft profile.
+
+### Step 2: Get Queue Roles
+Select a gamemode from the dropdown.
+
+⚠️ Failure to provide correct information may result in denied tests.
+
+PrimeTiers Queue System`
+        );
+
+      const registerButton = new ButtonBuilder()
+        .setCustomId("register_profile")
+        .setLabel("Register / Update Profile")
+        .setStyle(ButtonStyle.Success);
 
       const menu = new StringSelectMenuBuilder()
-        .setCustomId("account_select")
-        .setPlaceholder("🔍 Select Account Type")
+        .setCustomId("waitlist_roles")
+        .setPlaceholder("🔨 Select Waitlist Roles")
         .addOptions([
           {
-            label: "Premium",
-            emoji: "💎",
-            description: "Premium Minecraft Account",
-            value: "premium"
+            label: "Sword",
+            emoji: "⚔️",
+            value: "sword"
           },
           {
-            label: "Cracked",
-            emoji: "📦",
-            description: "Cracked Minecraft Account",
-            value: "cracked"
+            label: "Mace",
+            emoji: "🔨",
+            value: "mace"
+          },
+          {
+            label: "Crystal",
+            emoji: "💎",
+            value: "crystal"
+          },
+          {
+            label: "NethPot",
+            emoji: "🧪",
+            value: "nethpot"
+          },
+          {
+            label: "SMP",
+            emoji: "🌿",
+            value: "smp"
+          },
+          {
+            label: "Axe",
+            emoji: "🪓",
+            value: "axe"
+          },
+          {
+            label: "SpearMace",
+            emoji: "🛡️",
+            value: "spearmace"
           }
         ]);
 
-      const row = new ActionRowBuilder().addComponents(menu);
+      const row1 = new ActionRowBuilder().addComponents(registerButton);
+      const row2 = new ActionRowBuilder().addComponents(menu);
+
+      await interaction.channel.send({
+        embeds: [embed],
+        components: [row1, row2]
+      });
 
       return interaction.reply({
-        embeds: [embed],
-        components: [row],
+        content: "✅ Register panel sent.",
         ephemeral: true
       });
     }
 
-    // OPEN QUEUE PANEL
-    if (interaction.customId === "queue_panel") {
+    // =========================
+    // SETUP QUEUE PANEL
+    // =========================
+
+    if (interaction.commandName === "setupqueue") {
 
       const embed = new EmbedBuilder()
-        .setColor("Purple")
+        .setColor("#8b5cf6")
         .setTitle("🏆 PrimeTiers Queue")
         .setDescription(
 `⚔️ Select a queue below.
 
 🎮 Users are added in order.
-👨‍⚖️ Only testers can use NEXT.
+🧑‍⚖️ Only testers can use NEXT.
 ⏳ Wait patiently for your turn.`
         );
 
-      const row = new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId("queue_join")
-          .setPlaceholder("📌 Select Queue")
-          .addOptions([
-            { label: "Sword", value: "sword", emoji: "⚔️" },
-            { label: "Mace", value: "mace", emoji: "🔨" },
-            { label: "Crystal", value: "crystal", emoji: "💎" },
-            { label: "NethPot", value: "nethpot", emoji: "🧪" },
-            { label: "SMP", value: "smp", emoji: "🌿" },
-            { label: "Axe", value: "axe", emoji: "🪓" },
-            { label: "SpearMace", value: "spearmace", emoji: "🛡️" }
-          ])
-      );
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId("queue_join")
+        .setPlaceholder("⚔️ Select Queue")
+        .addOptions([
+          {
+            label: "Sword",
+            emoji: "⚔️",
+            value: "sword"
+          },
+          {
+            label: "Mace",
+            emoji: "🔨",
+            value: "mace"
+          },
+          {
+            label: "Crystal",
+            emoji: "💎",
+            value: "crystal"
+          },
+          {
+            label: "NethPot",
+            emoji: "🧪",
+            value: "nethpot"
+          },
+          {
+            label: "SMP",
+            emoji: "🌿",
+            value: "smp"
+          },
+          {
+            label: "Axe",
+            emoji: "🪓",
+            value: "axe"
+          },
+          {
+            label: "SpearMace",
+            emoji: "🛡️",
+            value: "spearmace"
+          }
+        ]);
 
-      const buttons = new ActionRowBuilder().addComponents(
+      const row1 = new ActionRowBuilder().addComponents(menu);
+
+      const row2 = new ActionRowBuilder().addComponents(
+
         new ButtonBuilder()
           .setCustomId("leave_queue")
-          .setLabel("Leave Queue")
-          .setStyle(ButtonStyle.Danger),
+          .setLabel("Leave")
+          .setEmoji("📤")
+          .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
           .setCustomId("next_queue")
           .setLabel("Next")
-          .setStyle(ButtonStyle.Success)
+          .setEmoji("⏭️")
+          .setStyle(ButtonStyle.Success),
+
+        new ButtonBuilder()
+          .setCustomId("close_queue")
+          .setLabel("Close")
+          .setEmoji("🔒")
+          .setStyle(ButtonStyle.Danger)
       );
 
-      return interaction.reply({
+      await interaction.channel.send({
         embeds: [embed],
-        components: [row, buttons],
-        ephemeral: true
-      });
-    }
-
-    // LEAVE QUEUE
-    if (interaction.customId === "leave_queue") {
-
-      Object.keys(queues).forEach(type => {
-        queues[type] = queues[type].filter(id => id !== interaction.user.id);
+        components: [row1, row2]
       });
 
       return interaction.reply({
-        content: "❌ You left all queues.",
+        content: "✅ Queue panel sent.",
         ephemeral: true
-      });
-    }
-
-    // NEXT BUTTON
-    if (interaction.customId === "next_queue") {
-
-      if (!interaction.member.roles.cache.has(testerRole)) {
-        return interaction.reply({
-          content: "❌ Only testers can use this.",
-          ephemeral: true
-        });
-      }
-
-      let foundQueue = null;
-
-      for (const key of Object.keys(queues)) {
-        if (queues[key].length > 0) {
-          foundQueue = key;
-          break;
-        }
-      }
-
-      if (!foundQueue) {
-        return interaction.reply({
-          content: "❌ All queues are empty.",
-          ephemeral: true
-        });
-      }
-
-      const nextUser = queues[foundQueue].shift();
-
-      return interaction.reply({
-        embeds: [
-          new EmbedBuilder()
-            .setColor("Green")
-            .setTitle("🎮 Next User")
-            .setDescription(
-`👤 User: <@${nextUser}>
-📌 Queue: ${foundQueue}`
-            )
-        ]
       });
     }
   }
 
-  // SELECT MENUS
-  if (interaction.isStringSelectMenu()) {
+  // =========================
+  // REGISTER BUTTON
+  // =========================
 
-    // ACCOUNT TYPE
-    if (interaction.customId === "account_select") {
+  if (interaction.isButton()) {
 
-      const type = interaction.values[0];
+    if (interaction.customId === "register_profile") {
 
       const modal = new ModalBuilder()
-        .setCustomId(`register_modal_${type}`)
+        .setCustomId("register_modal")
         .setTitle("Profile Registration");
 
       const ign = new TextInputBuilder()
@@ -317,97 +319,238 @@ client.on(Events.InteractionCreate, async (interaction) => {
         .setStyle(TextInputStyle.Short)
         .setRequired(true);
 
+      const type = new TextInputBuilder()
+        .setCustomId("type")
+        .setLabel("Premium or Cracked")
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+
       const skin = new TextInputBuilder()
         .setCustomId("skin")
-        .setLabel("Skin URL (Optional)")
+        .setLabel("Skin URL (optional)")
         .setStyle(TextInputStyle.Short)
         .setRequired(false);
 
       modal.addComponents(
         new ActionRowBuilder().addComponents(ign),
+        new ActionRowBuilder().addComponents(type),
         new ActionRowBuilder().addComponents(skin)
       );
 
       return interaction.showModal(modal);
     }
 
-    // WAITLIST ROLE
-    if (interaction.customId === "role_select") {
+    // =========================
+    // LEAVE QUEUE
+    // =========================
 
-      const value = interaction.values[0];
+    if (interaction.customId === "leave_queue") {
 
-      await interaction.member.roles.add(roles[value]);
+      for (const queueName in queues) {
+
+        queues[queueName] =
+          queues[queueName].filter(id => id !== interaction.user.id);
+      }
 
       return interaction.reply({
-        content: `✅ You received the ${value} waitlist role.`,
+        content: "📤 You left all queues.",
         ephemeral: true
       });
     }
 
-    // JOIN QUEUE
-    if (interaction.customId === "queue_join") {
+    // =========================
+    // NEXT QUEUE
+    // =========================
 
-      const value = interaction.values[0];
+    if (interaction.customId === "next_queue") {
 
-      if (queues[value].includes(interaction.user.id)) {
+      if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
+
         return interaction.reply({
-          content: "❌ Already in queue.",
+          content: "❌ Tester only.",
           ephemeral: true
         });
       }
 
-      queues[value].push(interaction.user.id);
+      let found = false;
+
+      for (const queueName in queues) {
+
+        if (queues[queueName].length > 0) {
+
+          const nextUser = queues[queueName].shift();
+
+          found = true;
+
+          const channel =
+            interaction.guild.channels.cache.get(
+              waitlistChannels[queueName]
+            );
+
+          if (channel) {
+
+            channel.send(
+              `🎉 <@${nextUser}> it's your turn for **${queueName}** queue.`
+            );
+          }
+
+          break;
+        }
+      }
+
+      if (!found) {
+
+        return interaction.reply({
+          content: "❌ All queues are empty.",
+          ephemeral: true
+        });
+      }
 
       return interaction.reply({
-        embeds: [
-          new EmbedBuilder()
-            .setColor("Purple")
-            .setTitle("✅ Joined Queue")
-            .setDescription(
-`📌 Queue: ${value}
-📍 Position: ${queues[value].length}`
-            )
-        ],
+        content: "✅ Moved queue forward.",
+        ephemeral: true
+      });
+    }
+
+    // =========================
+    // CLOSE QUEUE
+    // =========================
+
+    if (interaction.customId === "close_queue") {
+
+      if (!interaction.member.permissions.has(
+        PermissionsBitField.Flags.Administrator
+      )) {
+
+        return interaction.reply({
+          content: "❌ Admin only.",
+          ephemeral: true
+        });
+      }
+
+      for (const queueName in queues) {
+        queues[queueName] = [];
+      }
+
+      return interaction.reply({
+        content: "🔒 All queues closed.",
         ephemeral: true
       });
     }
   }
 
+  // =========================
   // MODAL SUBMIT
+  // =========================
+
   if (interaction.isModalSubmit()) {
 
-    if (interaction.customId.startsWith("register_modal_")) {
+    if (interaction.customId === "register_modal") {
 
-      const type = interaction.customId.split("_")[2];
+      const ign =
+        interaction.fields.getTextInputValue("ign");
 
-      const ign = interaction.fields.getTextInputValue("ign");
-      const skin = interaction.fields.getTextInputValue("skin");
+      const type =
+        interaction.fields.getTextInputValue("type");
+
+      const skin =
+        interaction.fields.getTextInputValue("skin");
 
       await Profile.findOneAndUpdate(
-        { userId: interaction.user.id },
         {
-          userId: interaction.user.id,
+          userId: interaction.user.id
+        },
+        {
           ign,
           accountType: type,
           skinUrl: skin
         },
-        { upsert: true }
+        {
+          upsert: true
+        }
       );
 
       return interaction.reply({
-        embeds: [
-          new EmbedBuilder()
-            .setColor("Green")
-            .setTitle("✅ Profile Registered")
-            .setDescription(
-`👤 Username: ${ign}
-📦 Account Type: ${type}`
-            )
-        ],
+        content:
+`✅ Profile Saved
+
+👤 IGN: ${ign}
+📦 Type: ${type}`,
+        ephemeral: true
+      });
+    }
+  }
+
+  // =========================
+  // SELECT MENUS
+  // =========================
+
+  if (interaction.isStringSelectMenu()) {
+
+    // =========================
+    // WAITLIST ROLE MENU
+    // =========================
+
+    if (interaction.customId === "waitlist_roles") {
+
+      const value = interaction.values[0];
+
+      const roleId = roles[value];
+
+      const role =
+        interaction.guild.roles.cache.get(roleId);
+
+      if (!role) {
+
+        return interaction.reply({
+          content: "❌ Role not found.",
+          ephemeral: true
+        });
+      }
+
+      await interaction.member.roles.add(role);
+
+      return interaction.reply({
+        content:
+`🎉 You received the ${role.name} role!`,
+        ephemeral: true
+      });
+    }
+
+    // =========================
+    // QUEUE JOIN
+    // =========================
+
+    if (interaction.customId === "queue_join") {
+
+      const queueName = interaction.values[0];
+
+      if (queues[queueName].includes(interaction.user.id)) {
+
+        return interaction.reply({
+          content: "❌ You are already in this queue.",
+          ephemeral: true
+        });
+      }
+
+      queues[queueName].push(interaction.user.id);
+
+      const position =
+        queues[queueName].length;
+
+      return interaction.reply({
+        content:
+`✅ Joined ${queueName} queue.
+
+📍 Position: #${position}`,
         ephemeral: true
       });
     }
   }
 });
+
+// =========================
+// LOGIN
+// =========================
 
 client.login(process.env.TOKEN);
