@@ -5,8 +5,6 @@ const {
     ButtonStyle
 } = require("discord.js");
 
-const Queue = require("../models/Queue");
-
 async function updateQueueMessage(client, queueData) {
 
     const channel = await client.channels.fetch(queueData.channelId);
@@ -18,49 +16,57 @@ async function updateQueueMessage(client, queueData) {
     let queueList = "No users in queue.";
 
     if (queueData.users.length > 0) {
+
         queueList = queueData.users
-            .map((userId, index) => `${index + 1}. <@${userId}>`)
+            .map((userId, index) => {
+                return `\`${index + 1}.\` <@${userId}>`;
+            })
             .join("\n");
     }
 
     const embed = new EmbedBuilder()
-        .setColor("Green")
-        .setTitle("✅ Queue Available!")
+        .setColor("#57F287")
+        .setTitle(`🎮 MCTiers ${queueData.queueType} Queue`)
         .setDescription(
-`The queue is now open and updates in real-time.
+`The queue is currently open.
 
-📋 **Queue**
+## 📋 Queue List
 ${queueList}
 
-🧑‍💻 **Active Tester**
+## 🧑‍💻 Active Tester
 ${queueData.activeTester}
 
-🕒 **Last Refresh**
-<t:${Math.floor(Date.now() / 1000)}:T>`
+## 🕒 Last Refresh
+<t:${Math.floor(Date.now() / 1000)}:R>`
         )
         .setFooter({
-            text: "PrimeTiers Queue"
+            text: "MCTiers Queue System"
         });
 
     const row = new ActionRowBuilder().addComponents(
+
         new ButtonBuilder()
             .setCustomId("join_queue")
             .setLabel("Join")
+            .setEmoji("✅")
             .setStyle(ButtonStyle.Success),
 
         new ButtonBuilder()
             .setCustomId("leave_queue")
             .setLabel("Leave")
+            .setEmoji("📤")
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId("next_queue")
             .setLabel("Next")
+            .setEmoji("⏭️")
             .setStyle(ButtonStyle.Primary),
 
         new ButtonBuilder()
             .setCustomId("close_queue")
             .setLabel("Close")
+            .setEmoji("🔒")
             .setStyle(ButtonStyle.Danger)
     );
 
