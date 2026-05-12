@@ -8,7 +8,7 @@ const {
     TextInputStyle
 } = require("discord.js");
 
-const profiles = new Map();
+const Profile = require("../../models/Profile");
 
 module.exports = {
 
@@ -85,7 +85,7 @@ module.exports = {
         }
 
         // =========================
-        // ACCOUNT TYPE DROPDOWN
+        // DROPDOWNS
         // =========================
 
         if (
@@ -196,12 +196,12 @@ module.exports = {
                 const roleId =
                     roles[gamemode];
 
-                // CHECK REGISTERED
-                if (
-                    !profiles.has(
-                        interaction.user.id
-                    )
-                ) {
+                const existingProfile =
+                    await Profile.findOne({
+                        userId: interaction.user.id
+                    });
+
+                if (!existingProfile) {
 
                     return interaction.reply({
 
@@ -212,15 +212,24 @@ module.exports = {
                     });
                 }
 
-                // ADD ROLE
+                if (
+                    interaction.member.roles.cache.has(
+                        roleId
+                    )
+                ) {
+
+                    return interaction.reply({
+
+                        content:
+                            "❌ You already have this waitlist role.",
+
+                        ephemeral: true
+                    });
+                }
+
                 await interaction.member.roles.add(
                     roleId
                 );
-
-                const profile =
-                    profiles.get(
-                        interaction.user.id
-                    );
 
                 const embed =
                     new EmbedBuilder()
@@ -232,7 +241,7 @@ module.exports = {
                         )
 
                         .setDescription(
-`IGN: **${profile.ign}**
+`IGN: **${existingProfile.ign}**
 
 You received the **${gamemode}** waitlist role.`
                         )
@@ -281,15 +290,21 @@ You received the **${gamemode}** waitlist role.`
                         "skin"
                     );
 
-                // SAVE PROFILE
-                profiles.set(
-                    interaction.user.id,
+                await Profile.findOneAndUpdate(
 
                     {
+                        userId: interaction.user.id
+                    },
 
+                    {
                         ign,
                         type,
                         skin
+                    },
+
+                    {
+                        upsert: true,
+                        new: true
                     }
                 );
 
@@ -306,7 +321,7 @@ You received the **${gamemode}** waitlist role.`
 `Username: **${ign}**
 Account Type: **${type}**
 
-Now select your waitlist role from the dropdown menu below.`
+Your profile is now permanently saved in MongoDB.`
                         )
 
                         .setFooter({
