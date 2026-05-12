@@ -1,74 +1,204 @@
 const {
-    ChannelType,
-    PermissionFlagsBits,
+    Events,
     EmbedBuilder,
     ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle
+    StringSelectMenuBuilder,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle
 } = require("discord.js");
 
-const Queue = require("../../models/Queue");
+const profiles = new Map();
 
 module.exports = {
 
-    name: "interactionCreate",
+    name: Events.InteractionCreate,
 
-    async execute(interaction, client) {
+    async execute(interaction) {
 
-        // Slash Commands
-        if (interaction.isChatInputCommand()) {
+        // =========================
+        // REGISTER BUTTON
+        // =========================
 
-            const command =
-                client.commands.get(
-                    interaction.commandName
-                );
+        if (
+            interaction.isButton()
+        ) {
 
-            if (!command) return;
+            if (
+                interaction.customId ===
+                "register_profile"
+            ) {
 
-            try {
+                const row =
+                    new ActionRowBuilder()
 
-                await command.execute(
-                    interaction,
-                    client
-                );
+                        .addComponents(
 
-            } catch (err) {
+                            new StringSelectMenuBuilder()
 
-                console.log(err);
+                                .setCustomId(
+                                    "account_select"
+                                )
+
+                                .setPlaceholder(
+                                    "Select cracked or premium"
+                                )
+
+                                .addOptions([
+
+                                    {
+
+                                        label:
+                                            "Premium",
+
+                                        value:
+                                            "premium",
+
+                                        emoji:
+                                            "💎"
+                                    },
+
+                                    {
+
+                                        label:
+                                            "Cracked",
+
+                                        value:
+                                            "cracked",
+
+                                        emoji:
+                                            "🧩"
+                                    }
+                                ])
+                        );
+
+                return interaction.reply({
+
+                    content:
+                        "Select your account type below.",
+
+                    components: [row],
+
+                    ephemeral: true
+                });
             }
         }
 
-        // Buttons
-        if (interaction.isButton()) {
+        // =========================
+        // ACCOUNT TYPE DROPDOWN
+        // =========================
 
-            const queue =
-                await Queue.findOne({
+        if (
+            interaction.isStringSelectMenu()
+        ) {
 
-                    channelId:
-                        interaction.channel.id
-                });
-
-            if (!queue) return;
-
-            // JOIN
+            // ACCOUNT SELECT
             if (
                 interaction.customId ===
-                "join_queue"
+                "account_select"
             ) {
 
-                if (!queue.isOpen) {
+                const type =
+                    interaction.values[0];
 
-                    return interaction.reply({
+                const modal =
+                    new ModalBuilder()
 
-                        content:
-                            "❌ Queue is closed.",
+                        .setCustomId(
+                            `register_modal_${type}`
+                        )
 
-                        ephemeral: true
-                    });
-                }
+                        .setTitle(
+                            "MCTiers Registration"
+                        );
 
+                const ign =
+                    new TextInputBuilder()
+
+                        .setCustomId(
+                            "ign"
+                        )
+
+                        .setLabel(
+                            "Minecraft Username"
+                        )
+
+                        .setStyle(
+                            TextInputStyle.Short
+                        )
+
+                        .setRequired(true);
+
+                const skin =
+                    new TextInputBuilder()
+
+                        .setCustomId(
+                            "skin"
+                        )
+
+                        .setLabel(
+                            "Skin URL (cracked only)"
+                        )
+
+                        .setStyle(
+                            TextInputStyle.Short
+                        )
+
+                        .setRequired(false);
+
+                modal.addComponents(
+
+                    new ActionRowBuilder()
+                        .addComponents(ign),
+
+                    new ActionRowBuilder()
+                        .addComponents(skin)
+                );
+
+                return interaction.showModal(
+                    modal
+                );
+            }
+
+            // WAITLIST SELECT
+            if (
+                interaction.customId ===
+                "waitlist_select"
+            ) {
+
+                const roles = {
+
+                    crystal:
+                        "1501872130953052331",
+
+                    sword:
+                        "1501876660272631889",
+
+                    axe:
+                        "1501876832440422564",
+
+                    smp:
+                        "1501876369477472439",
+
+                    nethpot:
+                        "1501876278536573108",
+
+                    mace:
+                        "1501876948975095852",
+
+                    spearmace:
+                        "1501877128155631646"
+                };
+
+                const gamemode =
+                    interaction.values[0];
+
+                const roleId =
+                    roles[gamemode];
+
+                // CHECK REGISTERED
                 if (
-                    queue.users.includes(
+                    !profiles.has(
                         interaction.user.id
                     )
                 ) {
@@ -76,26 +206,21 @@ module.exports = {
                     return interaction.reply({
 
                         content:
-                            "❌ You are already in queue.",
+                            "❌ Register your profile first.",
 
                         ephemeral: true
                     });
                 }
 
-                queue.users.push(
-                    interaction.user.id
+                // ADD ROLE
+                await interaction.member.roles.add(
+                    roleId
                 );
 
-                await queue.save();
-
-                const updatedQueue =
-                    queue.users
-                        .map((id, index) => {
-
-                            return `\`${index + 1}.\` <@${id}>`;
-                        })
-
-                        .join("\n");
+                const profile =
+                    profiles.get(
+                        interaction.user.id
+                    );
 
                 const embed =
                     new EmbedBuilder()
@@ -103,66 +228,70 @@ module.exports = {
                         .setColor("#57F287")
 
                         .setTitle(
-                            `✅ ${queue.gamemode} Queue Available`
+                            "✅ Waitlist Role Added"
                         )
 
                         .setDescription(
-`The queue is now open and updates in real-time.
+`IGN: **${profile.ign}**
 
-## 📋 Queue
-${updatedQueue || "No users in queue."}
-
-## 🧑‍💻 Active Tester
-<@${queue.testerId}>
-
-## 🕒 Last Refresh
-<t:${Math.floor(Date.now() / 1000)}:R>`
+You received the **${gamemode}** waitlist role.`
                         )
 
                         .setFooter({
 
                             text:
-                                "MCTiers Queue"
+                                "MCTiers System"
                         });
-
-                await interaction.message.edit({
-
-                    embeds: [embed]
-                });
 
                 return interaction.reply({
 
-                    content:
-                        "✅ Joined queue.",
+                    embeds: [embed],
 
                     ephemeral: true
                 });
             }
+        }
 
-            // LEAVE
+        // =========================
+        // REGISTER MODAL
+        // =========================
+
+        if (
+            interaction.isModalSubmit()
+        ) {
+
             if (
-                interaction.customId ===
-                "leave_queue"
+                interaction.customId.startsWith(
+                    "register_modal_"
+                )
             ) {
 
-                queue.users =
-                    queue.users.filter(
+                const type =
+                    interaction.customId.split(
+                        "_"
+                    )[2];
 
-                        id =>
-                            id !==
-                            interaction.user.id
+                const ign =
+                    interaction.fields.getTextInputValue(
+                        "ign"
                     );
 
-                await queue.save();
+                const skin =
+                    interaction.fields.getTextInputValue(
+                        "skin"
+                    );
 
-                const updatedQueue =
-                    queue.users
-                        .map((id, index) => {
+                // SAVE PROFILE
+                profiles.set(
+                    interaction.user.id,
 
-                            return `\`${index + 1}.\` <@${id}>`;
-                        })
+                    {
 
-                        .join("\n");
+                        ign,
+                        type,
+                        skin
+                    }
+                );
 
                 const embed =
                     new EmbedBuilder()
@@ -170,279 +299,25 @@ ${updatedQueue || "No users in queue."}
                         .setColor("#57F287")
 
                         .setTitle(
-                            `✅ ${queue.gamemode} Queue Available`
+                            "✅ Profile Registered"
                         )
 
                         .setDescription(
-`The queue is now open and updates in real-time.
+`Username: **${ign}**
+Account Type: **${type}**
 
-## 📋 Queue
-${updatedQueue || "No users in queue."}
-
-## 🧑‍💻 Active Tester
-<@${queue.testerId}>
-
-## 🕒 Last Refresh
-<t:${Math.floor(Date.now() / 1000)}:R>`
+Now select your waitlist role from the dropdown menu below.`
                         )
 
                         .setFooter({
 
                             text:
-                                "MCTiers Queue"
+                                "MCTiers System"
                         });
-
-                await interaction.message.edit({
-
-                    embeds: [embed]
-                });
 
                 return interaction.reply({
 
-                    content:
-                        "✅ Left queue.",
-
-                    ephemeral: true
-                });
-            }
-
-            // NEXT
-            if (
-                interaction.customId ===
-                "next_queue"
-            ) {
-
-                const testerRole =
-                    "1501510241928609863";
-
-                if (
-                    !interaction.member.roles.cache.has(
-                        testerRole
-                    )
-                ) {
-
-                    return interaction.reply({
-
-                        content:
-                            "❌ Only testers can use this.",
-
-                        ephemeral: true
-                    });
-                }
-
-                if (
-                    queue.users.length === 0
-                ) {
-
-                    return interaction.reply({
-
-                        content:
-                            "❌ Queue empty.",
-
-                        ephemeral: true
-                    });
-                }
-
-                const nextUser =
-                    queue.users.shift();
-
-                await queue.save();
-
-                const member =
-                    await interaction.guild.members.fetch(
-                        nextUser
-                    );
-
-                const channel =
-                    await interaction.guild.channels.create({
-
-                        name:
-`test-${member.user.username}`,
-
-                        parent:
-"1502168943585132605",
-
-                        type:
-                            ChannelType.GuildText,
-
-                        permissionOverwrites: [
-
-                            {
-                                id:
-                                    interaction.guild.id,
-
-                                deny: [
-                                    PermissionFlagsBits.ViewChannel
-                                ]
-                            },
-
-                            {
-                                id:
-                                    nextUser,
-
-                                allow: [
-                                    PermissionFlagsBits.ViewChannel,
-                                    PermissionFlagsBits.SendMessages
-                                ]
-                            },
-
-                            {
-                                id:
-                                    interaction.user.id,
-
-                                allow: [
-                                    PermissionFlagsBits.ViewChannel,
-                                    PermissionFlagsBits.SendMessages
-                                ]
-                            }
-                        ]
-                    });
-
-                await channel.send({
-
-                    content:
-`🎮 <@${nextUser}> your test is ready.`
-                });
-
-                const updatedQueue =
-                    queue.users
-                        .map((id, index) => {
-
-                            return `\`${index + 1}.\` <@${id}>`;
-                        })
-
-                        .join("\n");
-
-                const embed =
-                    new EmbedBuilder()
-
-                        .setColor("#57F287")
-
-                        .setTitle(
-                            `✅ ${queue.gamemode} Queue Available`
-                        )
-
-                        .setDescription(
-`The queue is now open and updates in real-time.
-
-## 📋 Queue
-${updatedQueue || "No users in queue."}
-
-## 🧑‍💻 Active Tester
-<@${queue.testerId}>
-
-## 🕒 Last Refresh
-<t:${Math.floor(Date.now() / 1000)}:R>`
-                        )
-
-                        .setFooter({
-
-                            text:
-                                "MCTiers Queue"
-                        });
-
-                await interaction.message.edit({
-
-                    embeds: [embed]
-                });
-
-                return interaction.reply({
-
-                    content:
-                        `✅ Created ${channel}`,
-
-                    ephemeral: true
-                });
-            }
-
-            // CLOSE
-            if (
-                interaction.customId ===
-                "close_queue"
-            ) {
-
-                const testerRole =
-                    "1501510241928609863";
-
-                if (
-                    !interaction.member.roles.cache.has(
-                        testerRole
-                    )
-                ) {
-
-                    return interaction.reply({
-
-                        content:
-                            "❌ Only testers can use this.",
-
-                        ephemeral: true
-                    });
-                }
-
-                queue.isOpen = false;
-
-                await queue.save();
-
-                const closedEmbed =
-                    new EmbedBuilder()
-
-                        .setColor("#ED4245")
-
-                        .setTitle(
-                            `🔒 ${queue.gamemode} Queue Closed`
-                        )
-
-                        .setDescription(
-`This testing session has ended.
-
-Thank you for testing.`
-                        )
-
-                        .setFooter({
-
-                            text:
-                                "MCTiers Queue"
-                        });
-
-                const disabledButtons =
-                    new ActionRowBuilder().addComponents(
-
-                        new ButtonBuilder()
-                            .setCustomId("join_disabled")
-                            .setLabel("Join")
-                            .setStyle(ButtonStyle.Success)
-                            .setDisabled(true),
-
-                        new ButtonBuilder()
-                            .setCustomId("leave_disabled")
-                            .setLabel("Leave")
-                            .setStyle(ButtonStyle.Secondary)
-                            .setDisabled(true),
-
-                        new ButtonBuilder()
-                            .setCustomId("next_disabled")
-                            .setLabel("Next")
-                            .setStyle(ButtonStyle.Primary)
-                            .setDisabled(true),
-
-                        new ButtonBuilder()
-                            .setCustomId("close_disabled")
-                            .setLabel("Close")
-                            .setStyle(ButtonStyle.Danger)
-                            .setDisabled(true)
-                    );
-
-                await interaction.message.edit({
-
-                    embeds: [closedEmbed],
-
-                    components: [disabledButtons]
-                });
-
-                return interaction.reply({
-
-                    content:
-                        "✅ Queue closed.",
+                    embeds: [embed],
 
                     ephemeral: true
                 });
