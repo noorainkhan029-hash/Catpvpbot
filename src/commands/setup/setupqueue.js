@@ -7,87 +7,106 @@ const {
     ButtonStyle
 } = require("discord.js");
 
-const Queue = require("../../models/Queue");;
+const Queue = require("../../models/Queue");
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName("setupqueue")
-        .setDescription("Setup PrimeTiers queue system"),
+        .setDescription("Setup the MCTiers queue panel"),
 
     async execute(interaction) {
 
         const embed = new EmbedBuilder()
-            .setColor("Purple")
-            .setTitle("🏆 PrimeTiers Queue")
+            .setColor("#57F287")
+            .setTitle("✅ Queue Available!")
             .setDescription(
-`⚔️ Select a queue below.
+`The queue is now open and updates in real-time.
 
-🎮 Users are added in order.
-🧑‍💻 Only testers can use NEXT.
-⏳ Wait patiently for your turn.`
+## 📋 Queue
+No users in queue.
+
+## 🧑‍💻 Active Tester
+No tester selected.
+
+## 🕒 Last Refresh
+<t:${Math.floor(Date.now() / 1000)}:R>`
             )
             .setFooter({
-                text: "PrimeTiers System"
+                text: "MCTiers Queue"
             });
 
-        const menu = new StringSelectMenuBuilder()
-            .setCustomId("queue_select")
-            .setPlaceholder("Select Queue")
-            .addOptions([
-                {
-                    label: "NoDebuff",
-                    value: "nodebuff"
-                },
-                {
-                    label: "SMP Kit",
-                    value: "smp"
-                },
-                {
-                    label: "Crystal",
-                    value: "crystal"
-                }
-            ]);
+        const selectMenu =
+            new StringSelectMenuBuilder()
+                .setCustomId("queue_select")
+                .setPlaceholder("Select Queue")
+                .addOptions([
+                    {
+                        label: "Nodebuff",
+                        value: "nodebuff"
+                    },
+                    {
+                        label: "Crystal",
+                        value: "crystal"
+                    },
+                    {
+                        label: "SMP",
+                        value: "smp"
+                    },
+                    {
+                        label: "Axe",
+                        value: "axe"
+                    }
+                ]);
 
-        const row1 = new ActionRowBuilder().addComponents(menu);
+        const menuRow =
+            new ActionRowBuilder().addComponents(
+                selectMenu
+            );
 
-        const row2 = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId("join_queue")
-                .setLabel("Join")
-                .setStyle(ButtonStyle.Success),
+        const buttonRow =
+            new ActionRowBuilder().addComponents(
 
-            new ButtonBuilder()
-                .setCustomId("leave_queue")
-                .setLabel("Leave")
-                .setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder()
+                    .setCustomId("join_queue")
+                    .setLabel("Join")
+                    .setStyle(ButtonStyle.Success),
 
-            new ButtonBuilder()
-                .setCustomId("next_queue")
-                .setLabel("Next")
-                .setStyle(ButtonStyle.Primary),
+                new ButtonBuilder()
+                    .setCustomId("leave_queue")
+                    .setLabel("Leave")
+                    .setStyle(ButtonStyle.Secondary),
 
-            new ButtonBuilder()
-                .setCustomId("close_queue")
-                .setLabel("Close")
-                .setStyle(ButtonStyle.Danger)
-        );
+                new ButtonBuilder()
+                    .setCustomId("next_queue")
+                    .setLabel("Next")
+                    .setStyle(ButtonStyle.Primary),
+
+                new ButtonBuilder()
+                    .setCustomId("close_queue")
+                    .setLabel("Close")
+                    .setStyle(ButtonStyle.Danger)
+            );
 
         const message = await interaction.channel.send({
             embeds: [embed],
-            components: [row1, row2]
+            components: [menuRow, buttonRow]
+        });
+
+        await Queue.findOneAndDelete({
+            channelId: interaction.channel.id
         });
 
         await Queue.create({
-            guildId: interaction.guild.id,
             channelId: interaction.channel.id,
             messageId: message.id,
             queueType: "nodebuff",
             users: [],
-            activeTester: "None"
+            activeTester: "No tester selected.",
+            isClosed: false
         });
 
-        await interaction.reply({
-            content: "✅ Queue system created.",
+        return interaction.reply({
+            content: "✅ MCTiers queue panel created.",
             ephemeral: true
         });
     }
