@@ -2,7 +2,6 @@ const {
     SlashCommandBuilder,
     EmbedBuilder,
     ActionRowBuilder,
-    StringSelectMenuBuilder,
     ButtonBuilder,
     ButtonStyle
 } = require("discord.js");
@@ -10,15 +9,51 @@ const {
 const Queue = require("../../models/Queue");
 
 module.exports = {
+
     data: new SlashCommandBuilder()
-        .setName("setupqueue")
-        .setDescription("Setup the MCTiers queue panel"),
+        .setName("openqueue")
+        .setDescription("Open an MCTiers queue")
+
+        .addStringOption(option =>
+            option
+                .setName("gamemode")
+                .setDescription("Select gamemode")
+                .setRequired(true)
+                .addChoices(
+                    {
+                        name: "Nodebuff",
+                        value: "Nodebuff"
+                    },
+                    {
+                        name: "Crystal",
+                        value: "Crystal"
+                    },
+                    {
+                        name: "SMP",
+                        value: "SMP"
+                    },
+                    {
+                        name: "Axe",
+                        value: "Axe"
+                    }
+                )
+        ),
 
     async execute(interaction) {
 
+        const gamemode =
+            interaction.options.getString(
+                "gamemode"
+            );
+
         const embed = new EmbedBuilder()
+
             .setColor("#57F287")
-            .setTitle("✅ Queue Available!")
+
+            .setTitle(
+                `✅ ${gamemode} Queue Available`
+            )
+
             .setDescription(
 `The queue is now open and updates in real-time.
 
@@ -26,44 +61,17 @@ module.exports = {
 No users in queue.
 
 ## 🧑‍💻 Active Tester
-No tester selected.
+<@${interaction.user.id}>
 
 ## 🕒 Last Refresh
 <t:${Math.floor(Date.now() / 1000)}:R>`
             )
+
             .setFooter({
                 text: "MCTiers Queue"
             });
 
-        const selectMenu =
-            new StringSelectMenuBuilder()
-                .setCustomId("queue_select")
-                .setPlaceholder("Select Queue")
-                .addOptions([
-                    {
-                        label: "Nodebuff",
-                        value: "nodebuff"
-                    },
-                    {
-                        label: "Crystal",
-                        value: "crystal"
-                    },
-                    {
-                        label: "SMP",
-                        value: "smp"
-                    },
-                    {
-                        label: "Axe",
-                        value: "axe"
-                    }
-                ]);
-
-        const menuRow =
-            new ActionRowBuilder().addComponents(
-                selectMenu
-            );
-
-        const buttonRow =
+        const buttons =
             new ActionRowBuilder().addComponents(
 
                 new ButtonBuilder()
@@ -87,26 +95,40 @@ No tester selected.
                     .setStyle(ButtonStyle.Danger)
             );
 
-        const message = await interaction.channel.send({
-            embeds: [embed],
-            components: [menuRow, buttonRow]
-        });
+        const message =
+            await interaction.channel.send({
+
+                embeds: [embed],
+
+                components: [buttons]
+            });
 
         await Queue.findOneAndDelete({
             channelId: interaction.channel.id
         });
 
         await Queue.create({
+
+            guildId: interaction.guild.id,
+
             channelId: interaction.channel.id,
+
             messageId: message.id,
-            queueType: "nodebuff",
+
+            gamemode,
+
+            testerId: interaction.user.id,
+
             users: [],
-            activeTester: "No tester selected.",
-            isClosed: false
+
+            isOpen: true
         });
 
-        return interaction.reply({
-            content: "✅ MCTiers queue panel created.",
+        await interaction.reply({
+
+            content:
+                `✅ ${gamemode} queue opened.`,
+
             ephemeral: true
         });
     }
