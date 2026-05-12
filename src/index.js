@@ -1,35 +1,16 @@
-
 require("dotenv").config();
 
-const { 
-  Client, 
-  Collection, 
-  GatewayIntentBits 
-} = require("discord.js");
-
-const mongoose = require("mongoose");
-
-const eventHandler = require("./handlers/eventHandler");
+const { Client, Collection, GatewayIntentBits } = require("discord.js");
 
 const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.MessageContent
-  ]
+  intents: [GatewayIntentBits.Guilds]
 });
 
 client.commands = new Collection();
 
-mongoose.connect(process.env.MONGO_URI)
-.then(() => {
-  console.log("✅ MongoDB Connected");
-})
-.catch((err) => {
-  console.log(err);
-});
+// Handlers
+require("./handlers/commandHandler")(client);
+require("./handlers/eventHandler")(client);
 
-eventHandler(client);
-
+// Login
 client.login(process.env.TOKEN);
