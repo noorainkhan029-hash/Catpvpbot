@@ -1,10 +1,7 @@
 const {
     EmbedBuilder,
     ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    ChannelType,
-    PermissionFlagsBits
+    StringSelectMenuBuilder
 } = require("discord.js");
 
 module.exports = {
@@ -15,11 +12,9 @@ module.exports = {
 
         if (message.author.bot) return;
 
-        // Tester Role
         const testerRole =
             "1501510241928609863";
 
-        // !panel
         if (message.content === "!panel") {
 
             if (
@@ -47,9 +42,9 @@ module.exports = {
                     .setDescription(
 `Welcome to the MCTiers registration system.
 
-Click the button below to begin registration.
+Select a registration type below to continue.
 
-📋 Requirements:
+📋 Requirements
 • Valid Minecraft account
 • Fair play
 • Respect testers
@@ -63,23 +58,70 @@ Good luck.`
                             "MCTiers System"
                     });
 
+            const menu =
+                new StringSelectMenuBuilder()
+
+                    .setCustomId(
+                        "register_select"
+                    )
+
+                    .setPlaceholder(
+                        "Select Registration Type"
+                    )
+
+                    .addOptions([
+                        {
+
+                            label:
+                                "Java Edition",
+
+                            value:
+                                "java",
+
+                            emoji:
+                                "☕"
+                        },
+
+                        {
+
+                            label:
+                                "Bedrock Edition",
+
+                            value:
+                                "bedrock",
+
+                            emoji:
+                                "🪨"
+                        },
+
+                        {
+
+                            label:
+                                "Crystal PvP",
+
+                            value:
+                                "crystal",
+
+                            emoji:
+                                "💎"
+                        },
+
+                        {
+
+                            label:
+                                "Sword PvP",
+
+                            value:
+                                "sword",
+
+                            emoji:
+                                "⚔️"
+                        }
+                    ]);
+
             const row =
-                new ActionRowBuilder().addComponents(
-
-                    new ButtonBuilder()
-
-                        .setCustomId(
-                            "register_panel"
-                        )
-
-                        .setLabel("Register")
-
-                        .setEmoji("📝")
-
-                        .setStyle(
-                            ButtonStyle.Success
-                        )
-                );
+                new ActionRowBuilder()
+                    .addComponents(menu);
 
             return message.channel.send({
 
