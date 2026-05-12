@@ -34,7 +34,7 @@ mongoose
   .then(() => console.log("MongoDB Connected"))
   .catch(console.error);
 
-const TESTER_ROLE_ID = "PUT_TESTER_ROLE_ID_HERE";
+const TESTER_ROLE_ID = "1501510241928609863";
 
 const queueData = {
   Sword: {
