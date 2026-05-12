@@ -7,7 +7,7 @@ const {
     ButtonStyle
 } = require("discord.js");
 
-const Queue = require("../models/Queue");
+const Queue = require("../../models/Queue");;
 
 module.exports = {
     data: new SlashCommandBuilder()
