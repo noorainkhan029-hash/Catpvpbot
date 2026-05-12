@@ -17,8 +17,6 @@ const mongoose = require("mongoose");
 const Profile = require("./models/Profile");
 const Queue = require("./models/Queue");
 
-const updateQueueEmbed = require("./utils/updateQueueEmbed.js");
-
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -34,21 +32,75 @@ mongoose.connect(process.env.MONGO_URI)
   console.log("✅ MongoDB Connected");
 })
 .catch((err) => {
-  console.log("❌ MongoDB Error:", err);
+  console.log(err);
 });
 
 client.once("ready", async () => {
   console.log(`✅ Logged in as ${client.user.tag}`);
 
   try {
-    const channel = await client.channels.fetch(process.env.QUEUE_CHANNEL_ID);
 
-    if (channel) {
-      await updateQueueEmbed(channel);
-      console.log("✅ Queue embed sent");
-    }
+    const channel = await client.channels.fetch(
+      process.env.QUEUE_CHANNEL_ID
+    );
+
+    const embed = new EmbedBuilder()
+      .setColor("#8b5cf6")
+      .setTitle("🏆 PrimeTiers Queue")
+      .setDescription(
+        "⚔️ Select a queue below.\n\n🎮 Users are added in order.\n🧑‍⚖️ Only testers can use NEXT.\n⏳ Wait patiently for your turn."
+      );
+
+    const select = new StringSelectMenuBuilder()
+      .setCustomId("queue_select")
+      .setPlaceholder("⚔️ Select Queue")
+      .addOptions([
+        {
+          label: "Sword",
+          value: "sword",
+          emoji: "⚔️"
+        },
+        {
+          label: "Mace",
+          value: "mace",
+          emoji: "🪓"
+        }
+      ]);
+
+    const row1 =
+      new ActionRowBuilder().addComponents(select);
+
+    const row2 =
+      new ActionRowBuilder().addComponents(
+
+        new ButtonBuilder()
+          .setCustomId("leave_queue")
+          .setLabel("Leave")
+          .setEmoji("📤")
+          .setStyle(ButtonStyle.Secondary),
+
+        new ButtonBuilder()
+          .setCustomId("next_queue")
+          .setLabel("Next")
+          .setEmoji("⏭️")
+          .setStyle(ButtonStyle.Success),
+
+        new ButtonBuilder()
+          .setCustomId("close_queue")
+          .setLabel("Close")
+          .setEmoji("🔒")
+          .setStyle(ButtonStyle.Danger)
+      );
+
+    await channel.send({
+      embeds: [embed],
+      components: [row1, row2]
+    });
+
+    console.log("✅ Queue panel sent");
+
   } catch (err) {
-    console.log("❌ Queue Embed Error:", err);
+    console.log(err);
   }
 });
 
@@ -60,9 +112,12 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const selected = interaction.values[0];
 
-      let queue = await Queue.findOne({ mode: selected });
+      let queue = await Queue.findOne({
+        mode: selected
+      });
 
       if (!queue) {
+
         queue = await Queue.create({
           mode: selected,
           users: []
@@ -70,8 +125,9 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (queue.users.includes(interaction.user.id)) {
+
         return interaction.reply({
-          content: "❌ You are already in this queue.",
+          content: "❌ Already in queue.",
           ephemeral: true
         });
       }
@@ -81,7 +137,8 @@ client.on(Events.InteractionCreate, async interaction => {
       await queue.save();
 
       return interaction.reply({
-        content: `✅ Joined ${selected} queue.\n📍 Position: #${queue.users.length}`,
+        content:
+          `✅ Joined ${selected} queue.\n📍 Position: #${queue.users.length}`,
         ephemeral: true
       });
     }
@@ -93,49 +150,41 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const queues = await Queue.find();
 
-      let removed = false;
-
       for (const queue of queues) {
 
-        if (queue.users.includes(interaction.user.id)) {
-
-          queue.users = queue.users.filter(
+        queue.users =
+          queue.users.filter(
             id => id !== interaction.user.id
           );
 
-          await queue.save();
-
-          removed = true;
-        }
-      }
-
-      if (!removed) {
-        return interaction.reply({
-          content: "❌ You are not in any queue.",
-          ephemeral: true
-        });
+        await queue.save();
       }
 
       return interaction.reply({
-        content: "📤 You left the queue.",
+        content: "📤 Left queue.",
+        ephemeral: true
+      });
+    }
+
+    if (interaction.customId === "close_queue") {
+
+      await Queue.deleteMany({});
+
+      return interaction.reply({
+        content: "🔒 Queue closed.",
         ephemeral: true
       });
     }
 
     if (interaction.customId === "next_queue") {
 
-      if (!interaction.member.permissions.has("Administrator")) {
-        return interaction.reply({
-          content: "❌ Only testers/admins can use this.",
-          ephemeral: true
-        });
-      }
-
-      const queue = await Queue.findOne({ mode: "sword" });
+      const queue =
+        await Queue.findOne({ mode: "sword" });
 
       if (!queue || queue.users.length === 0) {
+
         return interaction.reply({
-          content: "❌ Queue is empty.",
+          content: "❌ Queue empty.",
           ephemeral: true
         });
       }
@@ -145,25 +194,11 @@ client.on(Events.InteractionCreate, async interaction => {
       await queue.save();
 
       return interaction.reply({
-        content: `🎉 <@${nextUser}> is next for testing.`,
-        allowedMentions: { parse: ["users"] }
-      });
-    }
-
-    if (interaction.customId === "close_queue") {
-
-      if (!interaction.member.permissions.has("Administrator")) {
-        return interaction.reply({
-          content: "❌ Only admins can close queues.",
-          ephemeral: true
-        });
-      }
-
-      await Queue.deleteMany({});
-
-      return interaction.reply({
-        content: "🔒 All queues closed.",
-        ephemeral: true
+        content:
+          `🎉 <@${nextUser}> is next.`,
+        allowedMentions: {
+          parse: ["users"]
+        }
       });
     }
   }
