@@ -7,11 +7,24 @@ const {
 
 async function updateQueueMessage(client, queueData) {
 
-    const channel = await client.channels.fetch(queueData.channelId);
+    const channel = await client.channels.fetch(
+        queueData.channelId
+    );
+
     if (!channel) return;
 
-    const message = await channel.messages.fetch(queueData.messageId);
-    if (!message) return;
+    let message;
+
+    try {
+
+        message = await channel.messages.fetch(
+            queueData.messageId
+        );
+
+    } catch {
+
+        return;
+    }
 
     let queueList = "No users in queue.";
 
@@ -26,11 +39,13 @@ async function updateQueueMessage(client, queueData) {
 
     const embed = new EmbedBuilder()
         .setColor("#57F287")
-        .setTitle(`🎮 MCTiers ${queueData.queueType} Queue`)
+        .setTitle(
+            `🎮 MCTiers ${queueData.queueType} Queue`
+        )
         .setDescription(
-`The queue is currently open.
+`The queue is currently open and updates in real-time.
 
-## 📋 Queue List
+## 📋 Queue
 ${queueList}
 
 ## 🧑‍💻 Active Tester
@@ -40,35 +55,32 @@ ${queueData.activeTester}
 <t:${Math.floor(Date.now() / 1000)}:R>`
         )
         .setFooter({
-            text: "MCTiers Queue System"
+            text: "MCTiers Queue"
         });
 
-    const row = new ActionRowBuilder().addComponents(
+    const row =
+        new ActionRowBuilder().addComponents(
 
-        new ButtonBuilder()
-            .setCustomId("join_queue")
-            .setLabel("Join")
-            .setEmoji("✅")
-            .setStyle(ButtonStyle.Success),
+            new ButtonBuilder()
+                .setCustomId("join_queue")
+                .setLabel("Join")
+                .setStyle(ButtonStyle.Success),
 
-        new ButtonBuilder()
-            .setCustomId("leave_queue")
-            .setLabel("Leave")
-            .setEmoji("📤")
-            .setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder()
+                .setCustomId("leave_queue")
+                .setLabel("Leave")
+                .setStyle(ButtonStyle.Secondary),
 
-        new ButtonBuilder()
-            .setCustomId("next_queue")
-            .setLabel("Next")
-            .setEmoji("⏭️")
-            .setStyle(ButtonStyle.Primary),
+            new ButtonBuilder()
+                .setCustomId("next_queue")
+                .setLabel("Next")
+                .setStyle(ButtonStyle.Primary),
 
-        new ButtonBuilder()
-            .setCustomId("close_queue")
-            .setLabel("Close")
-            .setEmoji("🔒")
-            .setStyle(ButtonStyle.Danger)
-    );
+            new ButtonBuilder()
+                .setCustomId("close_queue")
+                .setLabel("Close")
+                .setStyle(ButtonStyle.Danger)
+        );
 
     await message.edit({
         embeds: [embed],
