@@ -1,29 +1,61 @@
-const { EmbedBuilder } = require("discord.js");
-const Queue = require("../models/Queue");
+const {
+  EmbedBuilder,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
+  ButtonBuilder,
+  ButtonStyle
+} = require("discord.js");
 
-module.exports = async (client, queueName) => {
+module.exports = async function updateQueueEmbed(channel) {
+  if (!channel) return;
 
-const queue = await Queue.findOne({ queueName });
+  const embed = new EmbedBuilder()
+    .setColor("#8b5cf6")
+    .setTitle("🏆 PrimeTiers Queue")
+    .setDescription(
+      "⚔️ Select a queue below.\n\n🎮 Users are added in order.\n🧑‍⚖️ Only testers can use NEXT.\n⏳ Wait patiently for your turn."
+    );
 
-if (!queue) return;
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("queue_select")
+    .setPlaceholder("⚔️ Select Queue")
+    .addOptions([
+      {
+        label: "Sword",
+        value: "sword",
+        emoji: "⚔️"
+      },
+      {
+        label: "Mace",
+        value: "mace",
+        emoji: "🪓"
+      }
+    ]);
 
-const channel = await client.channels.fetch(queue.channelId).catch(() => null);
-if (!channel) return;
+  const row1 = new ActionRowBuilder().addComponents(menu);
 
-const msg = await channel.messages.fetch(queue.messageId).catch(() => null);
-if (!msg) return;
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("leave_queue")
+      .setLabel("Leave")
+      .setEmoji("📤")
+      .setStyle(ButtonStyle.Secondary),
 
-const users = queue.users
-.map((id, index) => `#${index + 1} <@${id}>`)
-.join("\n");
+    new ButtonBuilder()
+      .setCustomId("next_queue")
+      .setLabel("Next")
+      .setEmoji("⏭️")
+      .setStyle(ButtonStyle.Success),
 
-const embed = new EmbedBuilder()
-.setColor(queue.open ? "#8b5cf6" : "#ef4444")
-.setTitle(`🏆 ${queueName} Queue`)
-.setDescription(
-`⚔️ Queue Status: ${queue.open ? "🟢 OPEN" : "🔴 CLOSED"}\n\n${users || "No users in queue."}`
-)
-.setFooter({ text: `Users in Queue: ${queue.users.length}` });
+    new ButtonBuilder()
+      .setCustomId("close_queue")
+      .setLabel("Close")
+      .setEmoji("🔒")
+      .setStyle(ButtonStyle.Danger)
+  );
 
-await msg.edit({ embeds: [embed] });
+  await channel.send({
+    embeds: [embed],
+    components: [row1, row2]
+  });
 };
