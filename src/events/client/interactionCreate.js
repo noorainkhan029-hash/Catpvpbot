@@ -92,8 +92,7 @@ module.exports = {
                     queue.users
                         .map((id, index) => {
 
-                            return
-`\`${index + 1}.\` <@${id}>`;
+                            return `\`${index + 1}.\` <@${id}>`;
                         })
 
                         .join("\n");
@@ -160,8 +159,7 @@ ${updatedQueue || "No users in queue."}
                     queue.users
                         .map((id, index) => {
 
-                            return
-`\`${index + 1}.\` <@${id}>`;
+                            return `\`${index + 1}.\` <@${id}>`;
                         })
 
                         .join("\n");
@@ -261,6 +259,9 @@ ${updatedQueue || "No users in queue."}
                         name:
 `test-${member.user.username}`,
 
+                        parent:
+"1502168943585132605",
+
                         type:
                             ChannelType.GuildText,
 
@@ -307,8 +308,7 @@ ${updatedQueue || "No users in queue."}
                     queue.users
                         .map((id, index) => {
 
-                            return
-`\`${index + 1}.\` <@${id}>`;
+                            return `\`${index + 1}.\` <@${id}>`;
                         })
 
                         .join("\n");
