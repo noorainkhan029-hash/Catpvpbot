@@ -1,5 +1,9 @@
 const {
-  PermissionsBitField
+  PermissionsBitField,
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle
 } = require("discord.js");
 
 const queues = {
@@ -32,7 +36,7 @@ module.exports = {
       }
     }
 
-    // Select Menu
+    // Select Menu Queue Join
     if (interaction.isStringSelectMenu()) {
 
       if (interaction.customId === "queue_select") {
@@ -50,7 +54,9 @@ module.exports = {
         queue.push(interaction.user.id);
 
         await interaction.reply({
-          content: `✅ You joined **${value}** queue.\n📍 Position: ${queue.length}`,
+          content:
+            `✅ Joined **${value}** queue.\n` +
+            `📍 Position: ${queue.length}`,
           ephemeral: true
         });
       }
@@ -98,7 +104,7 @@ module.exports = {
           )
         ) {
           return interaction.reply({
-            content: "❌ Only testers/staff can use this.",
+            content: "❌ Only testers can use this.",
             ephemeral: true
           });
         }
@@ -115,7 +121,7 @@ module.exports = {
         const nextUser = queue.shift();
 
         await interaction.reply({
-          content: `🎯 <@${nextUser}> it's your turn!`,
+          content: `🎯 <@${nextUser}> it's your turn!`
         });
       }
 
@@ -137,8 +143,63 @@ module.exports = {
         queues.crystal = [];
         queues.sword = [];
 
+        const closedEmbed = new EmbedBuilder()
+          .setColor("#ff3c3c")
+          .setTitle("🔒 Neth Pot Queue Closed")
+          .setDescription(
+            [
+              "This testing session has ended.",
+              "You will be notified here when a new queue opens.",
+              "",
+              "📋 **Reason**",
+              "Queue manually ended by tester",
+              "",
+              "⏰ **Session Ended**",
+              `<t:${Math.floor(Date.now() / 1000)}:F>`,
+              "",
+              "Thank you for testing!"
+            ].join("\n")
+          );
+
+        const disabledButtons = new ActionRowBuilder().addComponents(
+
+          new ButtonBuilder()
+            .setCustomId("join_disabled")
+            .setLabel("Join")
+            .setEmoji("✅")
+            .setStyle(ButtonStyle.Success)
+            .setDisabled(true),
+
+          new ButtonBuilder()
+            .setCustomId("leave_disabled")
+            .setLabel("Leave")
+            .setEmoji("📋")
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(true),
+
+          new ButtonBuilder()
+            .setCustomId("next_disabled")
+            .setLabel("Next")
+            .setEmoji("⏭️")
+            .setStyle(ButtonStyle.Primary)
+            .setDisabled(true),
+
+          new ButtonBuilder()
+            .setCustomId("closed_disabled")
+            .setLabel("Close")
+            .setEmoji("🔒")
+            .setStyle(ButtonStyle.Danger)
+            .setDisabled(true)
+        );
+
+        await interaction.message.edit({
+          embeds: [closedEmbed],
+          components: [disabledButtons]
+        });
+
         await interaction.reply({
-          content: "🔒 All queues closed.",
+          content: "🔒 Queue closed successfully.",
+          ephemeral: true
         });
       }
     }
