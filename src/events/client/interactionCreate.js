@@ -20,9 +20,7 @@ module.exports = {
         // REGISTER BUTTON
         // =========================
 
-        if (
-            interaction.isButton()
-        ) {
+        if (interaction.isButton()) {
 
             if (
                 interaction.customId ===
@@ -92,7 +90,10 @@ module.exports = {
             interaction.isStringSelectMenu()
         ) {
 
+            // =========================
             // ACCOUNT SELECT
+            // =========================
+
             if (
                 interaction.customId ===
                 "account_select"
@@ -160,7 +161,10 @@ module.exports = {
                 );
             }
 
+            // =========================
             // WAITLIST SELECT
+            // =========================
+
             if (
                 interaction.customId ===
                 "waitlist_select"
@@ -190,15 +194,48 @@ module.exports = {
                         "1501877128155631646"
                 };
 
+                const cooldownRoles = {
+
+                    crystal:
+                        "1501882727702728734",
+
+                    sword:
+                        "1501883230259773551",
+
+                    axe:
+                        "1501883315223924846",
+
+                    smp:
+                        "1501882937153421332",
+
+                    nethpot:
+                        "1501883072654737408",
+
+                    mace:
+                        "1501882427046629566",
+
+                    spearmace:
+                        "1501883162912096326"
+                };
+
                 const gamemode =
                     interaction.values[0];
 
                 const roleId =
                     roles[gamemode];
 
+                const cooldownRole =
+                    cooldownRoles[gamemode];
+
+                // =========================
+                // CHECK REGISTERED
+                // =========================
+
                 const existingProfile =
                     await Profile.findOne({
-                        userId: interaction.user.id
+
+                        userId:
+                            interaction.user.id
                     });
 
                 if (!existingProfile) {
@@ -211,6 +248,31 @@ module.exports = {
                         ephemeral: true
                     });
                 }
+
+                // =========================
+                // COOLDOWN CHECK
+                // =========================
+
+                if (
+                    interaction.member.roles.cache.has(
+                        cooldownRole
+                    )
+                ) {
+
+                    return interaction.reply({
+
+                        content:
+`❌ You already have cooldown-${gamemode}.
+
+Wait 5 days before requesting another ${gamemode} test.`,
+
+                        ephemeral: true
+                    });
+                }
+
+                // =========================
+                // ALREADY HAS ROLE
+                // =========================
 
                 if (
                     interaction.member.roles.cache.has(
@@ -226,6 +288,10 @@ module.exports = {
                         ephemeral: true
                     });
                 }
+
+                // =========================
+                // GIVE WAITLIST ROLE
+                // =========================
 
                 await interaction.member.roles.add(
                     roleId
@@ -290,19 +356,27 @@ You received the **${gamemode}** waitlist role.`
                         "skin"
                     );
 
+                // =========================
+                // SAVE PROFILE
+                // =========================
+
                 await Profile.findOneAndUpdate(
 
                     {
-                        userId: interaction.user.id
+
+                        userId:
+                            interaction.user.id
                     },
 
                     {
+
                         ign,
                         type,
                         skin
                     },
 
                     {
+
                         upsert: true,
                         new: true
                     }
@@ -321,7 +395,9 @@ You received the **${gamemode}** waitlist role.`
 `Username: **${ign}**
 Account Type: **${type}**
 
-Your profile is now permanently saved in MongoDB.`
+✅ Registration completed successfully.
+
+Now select your waitlist role from the dropdown menu below.`
                         )
 
                         .setFooter({
