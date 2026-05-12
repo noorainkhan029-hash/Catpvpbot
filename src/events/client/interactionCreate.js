@@ -32,10 +32,12 @@ module.exports = {
                 if (!queue) return;
 
                 queue.queueType = interaction.values[0];
+
                 await queue.save();
 
                 await interaction.reply({
-                    content: `✅ Queue changed to **${interaction.values[0]}**`,
+                    content:
+                        `✅ Queue changed to **${interaction.values[0]}**`,
                     ephemeral: true
                 });
             }
@@ -53,6 +55,14 @@ module.exports = {
             // JOIN
             if (interaction.customId === "join_queue") {
 
+                if (queue.isClosed) {
+
+                    return interaction.reply({
+                        content: "❌ This queue is closed.",
+                        ephemeral: true
+                    });
+                }
+
                 if (queue.users.includes(interaction.user.id)) {
 
                     return interaction.reply({
@@ -68,7 +78,8 @@ module.exports = {
                 await updateQueueMessage(client, queue);
 
                 return interaction.reply({
-                    content: `✅ Joined **${queue.queueType}** queue.`,
+                    content:
+                        `✅ Joined **${queue.queueType}** queue.`,
                     ephemeral: true
                 });
             }
@@ -93,6 +104,20 @@ module.exports = {
             // NEXT
             if (interaction.customId === "next_queue") {
 
+                const testerRoleId = "1501510241928609863";
+
+                if (
+                    !interaction.member.roles.cache.has(
+                        testerRoleId
+                    )
+                ) {
+                    return interaction.reply({
+                        content:
+                            "❌ Only MCTiers testers can use this button.",
+                        ephemeral: true
+                    });
+                }
+
                 if (queue.users.length === 0) {
 
                     return interaction.reply({
@@ -103,20 +128,38 @@ module.exports = {
 
                 const nextUser = queue.users.shift();
 
-                queue.activeTester = `<@${nextUser}>`;
+                queue.activeTester =
+                    `<@${interaction.user.id}>`;
 
                 await queue.save();
 
                 await updateQueueMessage(client, queue);
 
                 return interaction.reply({
-                    content: `🎮 Next tester: <@${nextUser}>`,
-                    ephemeral: false
+                    content:
+                        `🎮 <@${nextUser}> your test is ready!`,
+                    allowedMentions: {
+                        users: [nextUser]
+                    }
                 });
             }
 
             // CLOSE
             if (interaction.customId === "close_queue") {
+
+                const testerRoleId = "1501510241928609863";
+
+                if (
+                    !interaction.member.roles.cache.has(
+                        testerRoleId
+                    )
+                ) {
+                    return interaction.reply({
+                        content:
+                            "❌ Only MCTiers testers can use this button.",
+                        ephemeral: true
+                    });
+                }
 
                 queue.isClosed = true;
 
@@ -126,7 +169,7 @@ module.exports = {
                     embeds: [
                         {
                             color: 0xff0000,
-                            title: "🔒 Queue Closed",
+                            title: "🔒 MCTiers Queue Closed",
                             description:
                                 "This testing session has ended."
                         }
