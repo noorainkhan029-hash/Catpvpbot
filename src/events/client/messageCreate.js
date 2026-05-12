@@ -1,6 +1,8 @@
 const {
     EmbedBuilder,
     ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
     StringSelectMenuBuilder
 } = require("discord.js");
 
@@ -33,23 +35,28 @@ module.exports = {
             const embed =
                 new EmbedBuilder()
 
-                    .setColor("#5865F2")
+                    .setColor("#ED4245")
 
                     .setTitle(
-                        "🎮 MCTiers Registration"
+                        "📋 MCTiers Testing Waitlist & Roles"
                     )
 
                     .setDescription(
-`Welcome to the MCTiers registration system.
+`**Step 1: Register Your Profile**
+Click the **Register / Update Profile** button to save your IGN and account type.
 
-Select a registration type below to continue.
+**Step 2: Get a Waitlist Role**
+After registering, use the dropdown to select a gamemode and receive its waitlist role.
 
-📋 Requirements
-• Valid Minecraft account
-• Fair play
-• Respect testers
+• **Username:** the account you will be testing on
+• **Account Type:** Premium or Cracked
 
-Good luck.`
+👾 **Skin URL (Cracked Only)**
+• Mineskin.org → upload skin → Generate
+• Copy Image Address from preview
+• Paste that URL in the register form
+
+⚠️ Failure to provide authentic information may result in a denied test.`
                     )
 
                     .setFooter({
@@ -58,46 +65,45 @@ Good luck.`
                             "MCTiers System"
                     });
 
+            // Register Button
+            const buttonRow =
+                new ActionRowBuilder()
+
+                    .addComponents(
+
+                        new ButtonBuilder()
+
+                            .setCustomId(
+                                "register_profile"
+                            )
+
+                            .setLabel(
+                                "Register / Update Profile"
+                            )
+
+                            .setStyle(
+                                ButtonStyle.Success
+                            )
+                    );
+
+            // Dropdown
             const menu =
                 new StringSelectMenuBuilder()
 
                     .setCustomId(
-                        "register_select"
+                        "waitlist_select"
                     )
 
                     .setPlaceholder(
-                        "Select Registration Type"
+                        "Select a gamemode to get the waitlist role"
                     )
 
                     .addOptions([
-                        {
-
-                            label:
-                                "Java Edition",
-
-                            value:
-                                "java",
-
-                            emoji:
-                                "☕"
-                        },
 
                         {
 
                             label:
-                                "Bedrock Edition",
-
-                            value:
-                                "bedrock",
-
-                            emoji:
-                                "🪨"
-                        },
-
-                        {
-
-                            label:
-                                "Crystal PvP",
+                                "Crystal",
 
                             value:
                                 "crystal",
@@ -109,25 +115,89 @@ Good luck.`
                         {
 
                             label:
-                                "Sword PvP",
+                                "Sword",
 
                             value:
                                 "sword",
 
                             emoji:
                                 "⚔️"
+                        },
+
+                        {
+
+                            label:
+                                "Axe",
+
+                            value:
+                                "axe",
+
+                            emoji:
+                                "🪓"
+                        },
+
+                        {
+
+                            label:
+                                "SMP",
+
+                            value:
+                                "smp",
+
+                            emoji:
+                                "🛏️"
+                        },
+
+                        {
+
+                            label:
+                                "Nethpot",
+
+                            value:
+                                "nethpot",
+
+                            emoji:
+                                "🧪"
+                        },
+
+                        {
+
+                            label:
+                                "Mace",
+
+                            value:
+                                "mace",
+
+                            emoji:
+                                "🔨"
+                        },
+
+                        {
+
+                            label:
+                                "Spear & Mace",
+
+                            value:
+                                "spearmace",
+
+                            emoji:
+                                "🗡️"
                         }
                     ]);
 
-            const row =
+            const menuRow =
                 new ActionRowBuilder()
+
                     .addComponents(menu);
 
             return message.channel.send({
 
                 embeds: [embed],
 
-                components: [row]
+                components: [
+                    buttonRow,
+                    menuRow
+                ]
             });
         }
     }
