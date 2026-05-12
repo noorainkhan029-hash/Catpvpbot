@@ -6,195 +6,164 @@ const {
   Partials,
   EmbedBuilder,
   ActionRowBuilder,
+  StringSelectMenuBuilder,
   ButtonBuilder,
   ButtonStyle,
-  SlashCommandBuilder,
-  REST,
-  Routes,
-  PermissionFlagsBits,
+  Events
 } = require("discord.js");
 
 const mongoose = require("mongoose");
 
 const Profile = require("./models/Profile");
 const Queue = require("./models/Queue");
-const updateQueueEmbed = require("./utils/updateQueueEmbed");
+
+const updateQueueEmbed = require("./utils/updateQueueEmbed.js");
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.MessageContent
   ],
-  partials: [Partials.Channel],
+  partials: [Partials.Channel]
 });
 
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("MongoDB Connected"))
-  .catch(console.error);
-
-const TESTER_ROLE_ID = "1501510241928609863";
-
-const queueData = {
-  Sword: {
-    roleId: "1501876660272631889",
-    channelId: "1501876088605773934",
-  },
-
-  Mace: {
-    roleId: "1501876948975095852",
-    channelId: "1501876037443911800",
-  },
-
-  Crystal: {
-    roleId: "1501872130953052331",
-    channelId: "1501875818224423093",
-  },
-
-  NethPot: {
-    roleId: "1501876278536573108",
-    channelId: "1501875903846682634",
-  },
-
-  SMP: {
-    roleId: "1501876369477472439",
-    channelId: "1501876179043483648",
-  },
-
-  Axe: {
-    roleId: "1501876832440422564",
-    channelId: "1501875962655146014",
-  },
-
-  SpearMace: {
-    roleId: "1501877128155631646",
-    channelId: "1501878748285239346",
-  },
-};
+mongoose.connect(process.env.MONGO_URI)
+.then(() => {
+  console.log("✅ MongoDB Connected");
+})
+.catch((err) => {
+  console.log("❌ MongoDB Error:", err);
+});
 
 client.once("ready", async () => {
-  console.log(`${client.user.tag} Online`);
-
-  const commands = [
-    new SlashCommandBuilder()
-      .setName("setupqueue")
-      .setDescription("Setup PrimeTiers Queue")
-      .setDefaultMemberPermissions(
-        PermissionFlagsBits.Administrator
-      ),
-  ].map((cmd) => cmd.toJSON());
-
-  const rest = new REST({ version: "10" }).setToken(
-    process.env.TOKEN
-  );
+  console.log(`✅ Logged in as ${client.user.tag}`);
 
   try {
-    await rest.put(
-      Routes.applicationCommands(client.user.id),
-      { body: commands }
-    );
+    const channel = await client.channels.fetch(process.env.QUEUE_CHANNEL_ID);
 
-    console.log("Slash Commands Registered");
+    if (channel) {
+      await updateQueueEmbed(channel);
+      console.log("✅ Queue embed sent");
+    }
   } catch (err) {
-    console.log(err);
+    console.log("❌ Queue Embed Error:", err);
   }
 });
 
-client.on("interactionCreate", async (interaction) => {
-  if (interaction.isChatInputCommand()) {
-    if (interaction.commandName === "setupqueue") {
-      const embed = new EmbedBuilder()
-        .setColor("#8b5cf6")
-        .setTitle("🏆 PrimeTiers Queue")
-        .setDescription(
-          "⚔️ Select a queue below.\n\n🎮 Users are added in order.\n🧑‍🔬 Only testers can use NEXT.\n⏳ Wait patiently for your turn."
-        );
+client.on(Events.InteractionCreate, async interaction => {
 
-      const row1 = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId("join_sword")
-          .setLabel("Sword")
-          .setEmoji("⚔️")
-          .setStyle(ButtonStyle.Secondary),
+  if (interaction.isStringSelectMenu()) {
 
-        new ButtonBuilder()
-          .setCustomId("join_mace")
-          .setLabel("Mace")
-          .setEmoji("⛏️")
-          .setStyle(ButtonStyle.Secondary),
+    if (interaction.customId === "queue_select") {
 
-        new ButtonBuilder()
-          .setCustomId("join_crystal")
-          .setLabel("Crystal")
-          .setEmoji("💎")
-          .setStyle(ButtonStyle.Secondary)
-      );
+      const selected = interaction.values[0];
 
-      const row2 = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId("join_nethpot")
-          .setLabel("NethPot")
-          .setEmoji("🧪")
-          .setStyle(ButtonStyle.Secondary),
+      let queue = await Queue.findOne({ mode: selected });
 
-        new ButtonBuilder()
-          .setCustomId("join_smp")
-          .setLabel("SMP")
-          .setEmoji("🌿")
-          .setStyle(ButtonStyle.Secondary),
+      if (!queue) {
+        queue = await Queue.create({
+          mode: selected,
+          users: []
+        });
+      }
 
-        new ButtonBuilder()
-          .setCustomId("join_axe")
-          .setLabel("Axe")
-          .setEmoji("🪓")
-          .setStyle(ButtonStyle.Secondary)
-      );
+      if (queue.users.includes(interaction.user.id)) {
+        return interaction.reply({
+          content: "❌ You are already in this queue.",
+          ephemeral: true
+        });
+      }
 
-      const controls = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId("leave_queue")
-          .setLabel("Leave")
-          .setEmoji("📤")
-          .setStyle(ButtonStyle.Danger),
+      queue.users.push(interaction.user.id);
 
-        new ButtonBuilder()
-          .setCustomId("next_queue")
-          .setLabel("Next")
-          .setEmoji("⏭️")
-          .setStyle(ButtonStyle.Success),
+      await queue.save();
 
-        new ButtonBuilder()
-          .setCustomId("close_queue")
-          .setLabel("Close")
-          .setEmoji("🔒")
-          .setStyle(ButtonStyle.Secondary)
-      );
-
-      const msg = await interaction.channel.send({
-        embeds: [embed],
-        components: [row1, row2, controls],
+      return interaction.reply({
+        content: `✅ Joined ${selected} queue.\n📍 Position: #${queue.users.length}`,
+        ephemeral: true
       });
+    }
+  }
 
-      for (const queueName of Object.keys(queueData)) {
-        let queue = await Queue.findOne({ queueName });
+  if (interaction.isButton()) {
 
-        if (!queue) {
-          queue = await Queue.create({
-            queueName,
-            users: [],
-            messageId: msg.id,
-            channelId: interaction.channel.id,
-            open: true,
-          });
+    if (interaction.customId === "leave_queue") {
+
+      const queues = await Queue.find();
+
+      let removed = false;
+
+      for (const queue of queues) {
+
+        if (queue.users.includes(interaction.user.id)) {
+
+          queue.users = queue.users.filter(
+            id => id !== interaction.user.id
+          );
+
+          await queue.save();
+
+          removed = true;
         }
+      }
 
-        await updateQueueEmbed(client, queueName);
+      if (!removed) {
+        return interaction.reply({
+          content: "❌ You are not in any queue.",
+          ephemeral: true
+        });
       }
 
       return interaction.reply({
-        content: "✅ Queue setup complete.",
-        ephemeral: true,
+        content: "📤 You left the queue.",
+        ephemeral: true
+      });
+    }
+
+    if (interaction.customId === "next_queue") {
+
+      if (!interaction.member.permissions.has("Administrator")) {
+        return interaction.reply({
+          content: "❌ Only testers/admins can use this.",
+          ephemeral: true
+        });
+      }
+
+      const queue = await Queue.findOne({ mode: "sword" });
+
+      if (!queue || queue.users.length === 0) {
+        return interaction.reply({
+          content: "❌ Queue is empty.",
+          ephemeral: true
+        });
+      }
+
+      const nextUser = queue.users.shift();
+
+      await queue.save();
+
+      return interaction.reply({
+        content: `🎉 <@${nextUser}> is next for testing.`,
+        allowedMentions: { parse: ["users"] }
+      });
+    }
+
+    if (interaction.customId === "close_queue") {
+
+      if (!interaction.member.permissions.has("Administrator")) {
+        return interaction.reply({
+          content: "❌ Only admins can close queues.",
+          ephemeral: true
+        });
+      }
+
+      await Queue.deleteMany({});
+
+      return interaction.reply({
+        content: "🔒 All queues closed.",
+        ephemeral: true
       });
     }
   }
