@@ -18,7 +18,7 @@ const mongoose = require("mongoose");
 
 const Profile = require("./models/Profile");
 const Queue = require("./models/Queue");
-const updateQueueEmbed = require("./utils/updateQueueEmbed");
+const updateQueueEmbed = require("./utils/updateQueueEmbed.js");
 
 const client = new Client({
 intents: [
