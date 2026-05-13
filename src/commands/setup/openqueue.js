@@ -1,105 +1,41 @@
 const {
     SlashCommandBuilder,
-    EmbedBuilder,
-    ActionRowBuilder,
-    StringSelectMenuBuilder
+    EmbedBuilder
 } = require("discord.js");
 
 module.exports = {
 
     data: new SlashCommandBuilder()
         .setName("openqueue")
-        .setDescription("Open a waitlist queue"),
+        .setDescription("Open sword waitlist queue"),
 
     async execute(interaction) {
 
         try {
 
-            const menu =
-                new StringSelectMenuBuilder()
-                .setCustomId("open_queue_select")
-                .setPlaceholder(
-                    "Select gamemode"
-                )
-                .addOptions([
-                    {
-                        label: "Sword",
-                        value: "sword"
-                    },
-                    {
-                        label: "Axe",
-                        value: "axe"
-                    },
-                    {
-                        label: "Crystal",
-                        value: "crystal"
-                    },
-                    {
-                        label: "SMP",
-                        value: "smp"
-                    },
-                    {
-                        label: "Netherpot",
-                        value: "nethpot"
-                    },
-                    {
-                        label: "Mace",
-                        value: "mace"
-                    },
-                    {
-                        label: "Spear & Mace",
-                        value: "spearmace"
-                    }
-                ]);
-
-            const row =
-                new ActionRowBuilder()
-                .addComponents(menu);
-
             const embed =
                 new EmbedBuilder()
-                .setTitle(
-                    "⚔️ Open Queue"
-                )
+                .setColor("Red")
+                .setTitle("⚔️ Sword Queue Open")
                 .setDescription(
-                    "Select a gamemode below to open the queue."
-                )
-                .setColor("Red");
+                    "✅ Sword queue is now OPEN.\n\nPlayers can now join the waitlist."
+                );
 
             await interaction.reply({
-
-                embeds: [embed],
-                components: [row]
-
+                embeds: [embed]
             });
 
         } catch (err) {
 
             console.log(err);
 
-            if (
-                interaction.replied ||
-                interaction.deferred
-            ) {
+            await interaction.reply({
 
-                await interaction.followUp({
+                content:
+                    `❌ ${err.message}`,
 
-                    content:
-                        `❌ ${err.message}`,
-
-                    ephemeral: true
-                });
-
-            } else {
-
-                await interaction.reply({
-
-                    content:
-                        `❌ ${err.message}`,
-
-                    ephemeral: true
-                });
-            }
+                ephemeral: true
+            });
         }
     }
 };
