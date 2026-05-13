@@ -9,51 +9,45 @@ const {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("openqueue")
-    .setDescription("Open sword queue"),
+    .setDescription("Open queue"),
 
   async execute(interaction) {
 
-    const embed = new EmbedBuilder()
-      .setColor("Green")
-      .setTitle("✅ Sword Tester Available!")
-      .setDescription(
-        "The queue is now open and updates in real-time.\n\n" +
-        "📋 **Queue**\n" +
-        "No players in queue.\n\n" +
-        "🧑‍💻 **Active Tester**\n" +
-        `${interaction.user}\n\n` +
-        "🕒 **Last Refresh**\n" +
-        `${new Date().toLocaleTimeString()}`
-      );
+    try {
 
-    const row = new ActionRowBuilder()
-      .addComponents(
+      const embed = new EmbedBuilder()
+        .setColor(0x00ff00)
+        .setTitle("✅ Sword Tester Available!")
+        .setDescription("Queue is now open.");
 
-        new ButtonBuilder()
-          .setCustomId("join_queue")
-          .setLabel("Join")
-          .setStyle(ButtonStyle.Success),
+      const row = new ActionRowBuilder()
+        .addComponents(
+          new ButtonBuilder()
+            .setCustomId("join_queue")
+            .setLabel("Join")
+            .setStyle(ButtonStyle.Success),
 
-        new ButtonBuilder()
-          .setCustomId("leave_queue")
-          .setLabel("Leave")
-          .setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder()
+            .setCustomId("next_queue")
+            .setLabel("Next")
+            .setStyle(ButtonStyle.Primary)
+        );
 
-        new ButtonBuilder()
-          .setCustomId("next_queue")
-          .setLabel("Next")
-          .setStyle(ButtonStyle.Primary),
+      await interaction.reply({
+        embeds: [embed],
+        components: [row]
+      });
 
-        new ButtonBuilder()
-          .setCustomId("close_queue")
-          .setLabel("Close")
-          .setStyle(ButtonStyle.Danger)
-      );
+    } catch (err) {
 
-    await interaction.reply({
-      content: "Sword queue is now open.",
-      embeds: [embed],
-      components: [row]
-    });
+      console.log(err);
+
+      if (!interaction.replied) {
+        await interaction.reply({
+          content: "Error happened.",
+          ephemeral: true
+        });
+      }
+    }
   }
 };
