@@ -25,7 +25,8 @@ module.exports = {
 
             if (interaction.commandName === "openqueue") {
 
-                const gamemode = interaction.options.getString("gamemode");
+                const gamemode =
+                    interaction.options.getString("gamemode");
 
                 queues[gamemode] = {
                     players: [],
@@ -87,7 +88,8 @@ module.exports = {
         // =========================
         if (interaction.isButton()) {
 
-            const [action, gamemode] = interaction.customId.split("_");
+            const [action, gamemode] =
+                interaction.customId.split("_");
 
             if (!queues[gamemode]) {
                 return interaction.reply({
@@ -101,20 +103,28 @@ module.exports = {
             // =========================
             if (action === "join") {
 
-                if (queues[gamemode].players.includes(interaction.user.id)) {
-                    return interaction.reply({
-                        content: "❌ Already in queue.",
-                        ephemeral: true
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
+                if (
+                    queues[gamemode].players.includes(
+                        interaction.user.id
+                    )
+                ) {
+                    return interaction.editReply({
+                        content: "❌ Already in queue."
                     });
                 }
 
-                queues[gamemode].players.push(interaction.user.id);
+                queues[gamemode].players.push(
+                    interaction.user.id
+                );
 
                 await updateQueue(interaction, gamemode);
 
-                return interaction.reply({
-                    content: "✅ Joined queue.",
-                    ephemeral: true
+                return interaction.editReply({
+                    content: "✅ Joined queue."
                 });
             }
 
@@ -123,6 +133,10 @@ module.exports = {
             // =========================
             if (action === "leave") {
 
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
                 queues[gamemode].players =
                     queues[gamemode].players.filter(
                         x => x !== interaction.user.id
@@ -130,9 +144,8 @@ module.exports = {
 
                 await updateQueue(interaction, gamemode);
 
-                return interaction.reply({
-                    content: "✅ Left queue.",
-                    ephemeral: true
+                return interaction.editReply({
+                    content: "✅ Left queue."
                 });
             }
 
@@ -145,7 +158,9 @@ module.exports = {
             ) {
 
                 if (
-                    !interaction.member.roles.cache.has(TESTER_ROLE_ID)
+                    !interaction.member.roles.cache.has(
+                        TESTER_ROLE_ID
+                    )
                 ) {
                     return interaction.reply({
                         content: "❌ Tester only.",
@@ -159,68 +174,89 @@ module.exports = {
             // =========================
             if (action === "next") {
 
-                const nextPlayer = queues[gamemode].players.shift();
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
+                const nextPlayer =
+                    queues[gamemode].players.shift();
 
                 if (!nextPlayer) {
-                    return interaction.reply({
-                        content: "❌ No players in queue.",
-                        ephemeral: true
+                    return interaction.editReply({
+                        content: "❌ No players in queue."
                     });
                 }
 
-                const channel = await interaction.guild.channels.create({
-                    name: `test-${nextPlayer}`,
-                    type: ChannelType.GuildText,
-                    parent: TEST_CATEGORY_ID,
-                    permissionOverwrites: [
-                        {
-                            id: interaction.guild.id,
-                            deny: [PermissionsBitField.Flags.ViewChannel]
-                        },
-                        {
-                            id: nextPlayer,
-                            allow: [
-                                PermissionsBitField.Flags.ViewChannel,
-                                PermissionsBitField.Flags.SendMessages
-                            ]
-                        },
-                        {
-                            id: interaction.user.id,
-                            allow: [
-                                PermissionsBitField.Flags.ViewChannel,
-                                PermissionsBitField.Flags.SendMessages
-                            ]
-                        }
-                    ]
-                });
+                const testChannel =
+                    await interaction.guild.channels.create({
+                        name: `test-${nextPlayer}`,
+                        type: ChannelType.GuildText,
+                        parent: TEST_CATEGORY_ID,
 
-                const resultMenu = new ActionRowBuilder()
-                    .addComponents(
-                        new StringSelectMenuBuilder()
-                            .setCustomId("result_select")
-                            .setPlaceholder("Select Result")
-                            .addOptions([
-                                {
-                                    label: "HT",
-                                    value: "HT"
-                                },
-                                {
-                                    label: "LT",
-                                    value: "LT"
-                                }
-                            ])
-                    );
+                        permissionOverwrites: [
+                            {
+                                id: interaction.guild.id,
+                                deny: [
+                                    PermissionsBitField.Flags
+                                        .ViewChannel
+                                ]
+                            },
 
-                await channel.send({
-                    content: `✅ Test started for <@${nextPlayer}>`,
+                            {
+                                id: nextPlayer,
+                                allow: [
+                                    PermissionsBitField.Flags
+                                        .ViewChannel,
+
+                                    PermissionsBitField.Flags
+                                        .SendMessages
+                                ]
+                            },
+
+                            {
+                                id: interaction.user.id,
+                                allow: [
+                                    PermissionsBitField.Flags
+                                        .ViewChannel,
+
+                                    PermissionsBitField.Flags
+                                        .SendMessages
+                                ]
+                            }
+                        ]
+                    });
+
+                const resultMenu =
+                    new ActionRowBuilder()
+                        .addComponents(
+                            new StringSelectMenuBuilder()
+                                .setCustomId("result_select")
+                                .setPlaceholder(
+                                    "Select Result"
+                                )
+                                .addOptions([
+                                    {
+                                        label: "HT",
+                                        value: "HT"
+                                    },
+
+                                    {
+                                        label: "LT",
+                                        value: "LT"
+                                    }
+                                ])
+                        );
+
+                await testChannel.send({
+                    content:
+                        `✅ Test started for <@${nextPlayer}>`,
                     components: [resultMenu]
                 });
 
                 await updateQueue(interaction, gamemode);
 
-                return interaction.reply({
-                    content: "✅ Next player called.",
-                    ephemeral: true
+                return interaction.editReply({
+                    content: "✅ Next player called."
                 });
             }
 
@@ -229,12 +265,20 @@ module.exports = {
             // =========================
             if (action === "close") {
 
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
                 delete queues[gamemode];
 
-                return interaction.update({
+                await interaction.message.edit({
                     content: "🔒 Queue closed.",
                     embeds: [],
                     components: []
+                });
+
+                return interaction.editReply({
+                    content: "✅ Queue closed."
                 });
             }
         }
@@ -244,10 +288,14 @@ module.exports = {
         // =========================
         if (interaction.isStringSelectMenu()) {
 
-            if (interaction.customId === "result_select") {
+            if (
+                interaction.customId === "result_select"
+            ) {
 
                 if (
-                    !interaction.member.roles.cache.has(TESTER_ROLE_ID)
+                    !interaction.member.roles.cache.has(
+                        TESTER_ROLE_ID
+                    )
                 ) {
                     return interaction.reply({
                         content: "❌ Tester only.",
@@ -255,10 +303,12 @@ module.exports = {
                     });
                 }
 
-                const result = interaction.values[0];
+                const result =
+                    interaction.values[0];
 
                 await interaction.reply({
-                    content: `✅ Result selected: ${result}`
+                    content:
+                        `✅ Result selected: ${result}`
                 });
             }
         }
@@ -266,23 +316,33 @@ module.exports = {
 };
 
 // =========================
-// UPDATE QUEUE EMBED
+// UPDATE QUEUE
 // =========================
-async function updateQueue(interaction, gamemode) {
+async function updateQueue(
+    interaction,
+    gamemode
+) {
 
     const queue = queues[gamemode];
 
     const channel =
-        await interaction.client.channels.fetch(queue.channelId);
+        await interaction.client.channels.fetch(
+            queue.channelId
+        );
 
     const msg =
-        await channel.messages.fetch(queue.messageId);
+        await channel.messages.fetch(
+            queue.messageId
+        );
 
     const list =
         queue.players.length > 0
             ? queue.players
-                .map((x, i) => `${i + 1}. <@${x}>`)
-                .join("\n")
+                  .map(
+                      (x, i) =>
+                          `${i + 1}. <@${x}>`
+                  )
+                  .join("\n")
             : "No players in queue.";
 
     const embed = new EmbedBuilder()
@@ -295,7 +355,31 @@ async function updateQueue(interaction, gamemode) {
             `🕒 **Last Refresh**\n<t:${Math.floor(Date.now()/1000)}:T>`
         );
 
+    const buttons = new ActionRowBuilder()
+        .addComponents(
+            new ButtonBuilder()
+                .setCustomId(`join_${gamemode}`)
+                .setLabel("Join")
+                .setStyle(ButtonStyle.Success),
+
+            new ButtonBuilder()
+                .setCustomId(`leave_${gamemode}`)
+                .setLabel("Leave")
+                .setStyle(ButtonStyle.Secondary),
+
+            new ButtonBuilder()
+                .setCustomId(`next_${gamemode}`)
+                .setLabel("Next")
+                .setStyle(ButtonStyle.Primary),
+
+            new ButtonBuilder()
+                .setCustomId(`close_${gamemode}`)
+                .setLabel("Close")
+                .setStyle(ButtonStyle.Danger)
+        );
+
     await msg.edit({
-        embeds: [embed]
+        embeds: [embed],
+        components: [buttons]
     });
-        }
+                        }
