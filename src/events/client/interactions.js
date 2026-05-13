@@ -1,6 +1,8 @@
 const {
     Events,
-    EmbedBuilder
+    EmbedBuilder,
+    ActionRowBuilder,
+    StringSelectMenuBuilder
 } = require("discord.js");
 
 module.exports = {
@@ -8,10 +10,14 @@ module.exports = {
 
     async execute(interaction) {
 
+        // =========================
+        // BUTTONS ONLY
+        // =========================
+
         if (!interaction.isButton()) return;
 
         // =========================
-        // JOIN BUTTON
+        // JOIN
         // =========================
 
         if (interaction.customId.startsWith("join_")) {
@@ -36,7 +42,7 @@ module.exports = {
 
             if (players.includes(mention)) {
                 return interaction.reply({
-                    content: "❌ You are already in queue.",
+                    content: "❌ Already in queue.",
                     ephemeral: true
                 });
             }
@@ -69,13 +75,13 @@ module.exports = {
                     }
                 );
 
-            await interaction.update({
+            return interaction.update({
                 embeds: [newEmbed]
             });
         }
 
         // =========================
-        // LEAVE BUTTON
+        // LEAVE
         // =========================
 
         if (interaction.customId.startsWith("leave_")) {
@@ -90,7 +96,7 @@ module.exports = {
 
             if (queueText === "No players in queue.") {
                 return interaction.reply({
-                    content: "❌ Queue is empty.",
+                    content: "❌ Queue empty.",
                     ephemeral: true
                 });
             }
@@ -130,16 +136,26 @@ module.exports = {
                     }
                 );
 
-            await interaction.update({
+            return interaction.update({
                 embeds: [newEmbed]
             });
         }
 
         // =========================
-        // NEXT BUTTON
+        // NEXT
         // =========================
 
         if (interaction.customId.startsWith("next_")) {
+
+            // TESTER ROLE ID
+            const testerRole = "PUT_TESTER_ROLE_ID";
+
+            if (!interaction.member.roles.cache.has(testerRole)) {
+                return interaction.reply({
+                    content: "❌ Tester only.",
+                    ephemeral: true
+                });
+            }
 
             const embed = interaction.message.embeds[0];
 
@@ -151,7 +167,7 @@ module.exports = {
 
             if (queueText === "No players in queue.") {
                 return interaction.reply({
-                    content: "❌ Queue is empty.",
+                    content: "❌ Queue empty.",
                     ephemeral: true
                 });
             }
@@ -162,6 +178,8 @@ module.exports = {
 
             const firstPlayer = players.shift();
 
+            const playerId = firstPlayer.replace(/[<@!>]/g, "");
+
             const testerField = embed.fields.find(f =>
                 f.name.includes("Active Tester")
             );
@@ -170,12 +188,12 @@ module.exports = {
 
             const tester = await interaction.guild.members.fetch(testerId);
 
-            const username = firstPlayer
-                .replace(/[<@!>]/g, "");
-
             const channel = await interaction.guild.channels.create({
-                name: `test-${username}`,
+                name: `test-${playerId}`,
                 type: 0,
+
+                parent: "1502168943585132605",
+
                 permissionOverwrites: [
                     {
                         id: interaction.guild.id,
@@ -183,7 +201,17 @@ module.exports = {
                     },
                     {
                         id: tester.id,
-                        allow: ["ViewChannel", "SendMessages"]
+                        allow: [
+                            "ViewChannel",
+                            "SendMessages"
+                        ]
+                    },
+                    {
+                        id: playerId,
+                        allow: [
+                            "ViewChannel",
+                            "SendMessages"
+                        ]
                     }
                 ]
             });
@@ -213,13 +241,47 @@ module.exports = {
                 embeds: [newEmbed]
             });
 
-            await channel.send(
-                `✅ Test started for ${firstPlayer}`
-            );
+            const rankMenu = new ActionRowBuilder()
+                .addComponents(
+                    new StringSelectMenuBuilder()
+                        .setCustomId("rank_select")
+                        .setPlaceholder("Select HT/LT Rank")
+                        .addOptions([
+                            {
+                                label: "High Tier 1",
+                                value: "HT1"
+                            },
+                            {
+                                label: "High Tier 2",
+                                value: "HT2"
+                            },
+                            {
+                                label: "High Tier 3",
+                                value: "HT3"
+                            },
+                            {
+                                label: "Low Tier 1",
+                                value: "LT1"
+                            },
+                            {
+                                label: "Low Tier 2",
+                                value: "LT2"
+                            },
+                            {
+                                label: "Low Tier 3",
+                                value: "LT3"
+                            }
+                        ])
+                );
+
+            await channel.send({
+                content: `✅ Test started for <@${playerId}>`,
+                components: [rankMenu]
+            });
         }
 
         // =========================
-        // CLOSE BUTTON
+        // CLOSE
         // =========================
 
         if (interaction.customId.startsWith("close_")) {
@@ -228,7 +290,7 @@ module.exports = {
                 components: []
             });
 
-            await interaction.reply({
+            return interaction.reply({
                 content: "🔒 Queue closed.",
                 ephemeral: true
             });
