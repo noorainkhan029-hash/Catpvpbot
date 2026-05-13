@@ -9,71 +9,61 @@ const {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("openqueue")
-    .setDescription("Open a gamemode queue")
+    .setDescription("Open queue")
     .addStringOption(option =>
       option
         .setName("gamemode")
-        .setDescription("Select gamemode")
+        .setDescription("Gamemode")
         .setRequired(true)
         .addChoices(
-          { name: "Sword", value: "Sword" },
-          { name: "NethPot", value: "NethPot" },
-          { name: "Crystal", value: "Crystal" },
-          { name: "SMP", value: "SMP" },
-          { name: "Axe", value: "Axe" },
-          { name: "Mace", value: "Mace" },
-          { name: "DiaSMP", value: "DiaSMP" }
+          { name: "Sword", value: "sword" },
+          { name: "Nethpot", value: "nethpot" },
+          { name: "Crystal", value: "crystal" },
+          { name: "Axe", value: "axe" }
         )
     ),
 
   async execute(interaction) {
 
-    const gamemode = interaction.options.getString("gamemode");
+    const gamemode =
+      interaction.options.getString(
+        "gamemode"
+      );
 
-    const embed = new EmbedBuilder()
-      .setColor(0x00ff00)
-      .setTitle(`✅ ${gamemode} Tester Available!`)
-      .setDescription(
-        `The queue is now open and updates in real-time.\n\n` +
-        `📋 **Queue**\n` +
-        `No players in queue.\n\n` +
-        `🧑‍💻 **Active Tester**\n` +
-        `${interaction.user}\n\n` +
-        `🕒 **Last Refresh**\n` +
-        `${new Date().toLocaleTimeString()}`
-      )
-      .setFooter({
-        text: `${gamemode} Queue`
-      });
+    const embed =
+      new EmbedBuilder()
+        .setColor("Green")
+        .setTitle(
+          `✅ ${gamemode} Tester Available!`
+        )
+        .setDescription(
+`The queue is now open and updates in real-time.`
+        );
 
-    const row = new ActionRowBuilder()
-      .addComponents(
-
+    const buttons =
+      new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-          .setCustomId(`join_${gamemode}`)
+          .setCustomId("join_queue")
           .setLabel("Join")
           .setStyle(ButtonStyle.Success),
 
         new ButtonBuilder()
-          .setCustomId(`leave_${gamemode}`)
+          .setCustomId("leave_queue")
           .setLabel("Leave")
-          .setStyle(ButtonStyle.Secondary),
+          .setStyle(ButtonStyle.Danger),
 
         new ButtonBuilder()
-          .setCustomId(`next_${gamemode}`)
+          .setCustomId(
+            `next_${interaction.user.id}`
+          )
           .setLabel("Next")
-          .setStyle(ButtonStyle.Primary),
-
-        new ButtonBuilder()
-          .setCustomId(`close_${gamemode}`)
-          .setLabel("Close")
-          .setStyle(ButtonStyle.Danger)
+          .setStyle(ButtonStyle.Primary)
       );
 
     await interaction.reply({
-      content: `@here ${gamemode} queue is now open.`,
       embeds: [embed],
-      components: [row]
+      components: [buttons]
     });
+
   }
 };
