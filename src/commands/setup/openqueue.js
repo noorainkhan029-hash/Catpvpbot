@@ -26,8 +26,8 @@ module.exports = {
         `${new Date().toLocaleTimeString()}`
       );
 
-    const buttons =
-      new ActionRowBuilder().addComponents(
+    const row = new ActionRowBuilder()
+      .addComponents(
 
         new ButtonBuilder()
           .setCustomId("join_queue")
@@ -51,9 +51,9 @@ module.exports = {
       );
 
     await interaction.reply({
-      content: "@here sword queue is now open.",
+      content: "Sword queue is now open.",
       embeds: [embed],
-      components: [buttons]
+      components: [row]
     });
   }
 };
