@@ -1,193 +1,167 @@
 const {
+  Events,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
   EmbedBuilder
 } = require("discord.js");
 
-const queues = {};
+const mongoose = require("mongoose");
 
-const TEST_CATEGORY_ID = "1502168943585132605";
+const profileSchema = new mongoose.Schema({
+  userId: String,
+  username: String,
+  accountType: String
+});
+
+const Profile =
+  mongoose.models.Profile ||
+  mongoose.model("Profile", profileSchema);
 
 module.exports = {
-  name: "interactionCreate",
+  name: Events.InteractionCreate,
 
-  async execute(interaction, client) {
+  async execute(interaction) {
 
-    // COMMANDS
-    if (interaction.isChatInputCommand()) {
+    // REGISTER BUTTON
+    if (
+      interaction.isButton() &&
+      interaction.customId === "register_profile"
+    ) {
 
-      const command = client.commands.get(interaction.commandName);
-
-      if (!command) return;
-
-      try {
-        await command.execute(interaction);
-      } catch (error) {
-        console.log(error);
-      }
-    }
-
-    // BUTTONS
-    if (interaction.isButton()) {
-
-      const split = interaction.customId.split("_");
-
-      const action = split[0];
-      const gamemode = split[1];
-
-      const messageId = interaction.message.id;
-
-      if (!queues[messageId]) {
-        queues[messageId] = [];
-      }
-
-      const queue = queues[messageId];
-
-      // JOIN
-      if (action === "join") {
-
-        if (queue.includes(interaction.user.id)) {
-          return interaction.reply({
-            content: "You are already in queue.",
-            ephemeral: true
-          });
-        }
-
-        queue.push(interaction.user.id);
-
-        const formattedQueue = queue.length
-          ? queue.map((id, index) =>
-              `${index + 1}. <@${id}>`
-            ).join("\n")
-          : "No players in queue.";
-
-        const embed = new EmbedBuilder()
-          .setColor(0x00ff00)
-          .setTitle(`✅ ${gamemode} Tester Available!`)
-          .setDescription(
-            `The queue is now open and updates in real-time.\n\n` +
-            `📋 **Queue**\n` +
-            `${formattedQueue}\n\n` +
-            `🧑‍💻 **Active Tester**\n` +
-            `${interaction.message.interaction.user}\n\n` +
-            `🕒 **Last Refresh**\n` +
-            `${new Date().toLocaleTimeString()}`
-          );
-
-        await interaction.update({
-          embeds: [embed]
-        });
-      }
-
-      // LEAVE
-      if (action === "leave") {
-
-        const index = queue.indexOf(interaction.user.id);
-
-        if (index === -1) {
-          return interaction.reply({
-            content: "You are not in queue.",
-            ephemeral: true
-          });
-        }
-
-        queue.splice(index, 1);
-
-        const formattedQueue = queue.length
-          ? queue.map((id, index) =>
-              `${index + 1}. <@${id}>`
-            ).join("\n")
-          : "No players in queue.";
-
-        const embed = new EmbedBuilder()
-          .setColor(0x00ff00)
-          .setTitle(`✅ ${gamemode} Tester Available!`)
-          .setDescription(
-            `The queue is now open and updates in real-time.\n\n` +
-            `📋 **Queue**\n` +
-            `${formattedQueue}\n\n` +
-            `🧑‍💻 **Active Tester**\n` +
-            `${interaction.message.interaction.user}\n\n` +
-            `🕒 **Last Refresh**\n` +
-            `${new Date().toLocaleTimeString()}`
-          );
-
-        await interaction.update({
-          embeds: [embed]
-        });
-      }
-
-      // NEXT
-      if (action === "next") {
-
-        if (!queue.length) {
-          return interaction.reply({
-            content: "Queue is empty.",
-            ephemeral: true
-          });
-        }
-
-        const nextPlayer = queue.shift();
-
-        const formattedQueue = queue.length
-          ? queue.map((id, index) =>
-              `${index + 1}. <@${id}>`
-            ).join("\n")
-          : "No players in queue.";
-
-        const embed = new EmbedBuilder()
-          .setColor(0x00ff00)
-          .setTitle(`✅ ${gamemode} Tester Available!`)
-          .setDescription(
-            `The queue is now open and updates in real-time.\n\n` +
-            `📋 **Queue**\n` +
-            `${formattedQueue}\n\n` +
-            `🧑‍💻 **Active Tester**\n` +
-            `${interaction.message.interaction.user}\n\n` +
-            `🕒 **Last Refresh**\n` +
-            `${new Date().toLocaleTimeString()}`
-          );
-
-        await interaction.update({
-          embeds: [embed]
-        });
-
-        // CREATE PRIVATE CHANNEL
-        const channel = await interaction.guild.channels.create({
-          name: `test-${nextPlayer}`,
-          type: 0,
-          parent: TEST_CATEGORY_ID,
-
-          permissionOverwrites: [
-            {
-              id: interaction.guild.id,
-              deny: ["ViewChannel"]
-            },
-            {
-              id: nextPlayer,
-              allow: [
-                "ViewChannel",
-                "SendMessages"
-              ]
-            },
-            {
-              id: interaction.user.id,
-              allow: [
-                "ViewChannel",
-                "SendMessages"
-              ]
-            }
-          ]
-        });
-
-        await channel.send(
-          `✅ Test started for <@${nextPlayer}>`
+      const menu =
+        new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId("account_select")
+            .setPlaceholder("Select account type")
+            .addOptions([
+              {
+                label: "Premium",
+                value: "premium",
+                description: "Premium Minecraft account"
+              },
+              {
+                label: "Cracked",
+                value: "cracked",
+                description: "Cracked Minecraft account"
+              }
+            ])
         );
-      }
 
-      // CLOSE
-      if (action === "close") {
-
-        await interaction.message.delete();
-      }
+      return interaction.reply({
+        content: "Select your account type:",
+        components: [menu],
+        ephemeral: true
+      });
     }
+
+    // ACCOUNT SELECT
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === "account_select"
+    ) {
+
+      const selected =
+        interaction.values[0];
+
+      const modal = new ModalBuilder()
+        .setCustomId(`register_modal_${selected}`)
+        .setTitle("MCTiers Registration");
+
+      const usernameInput =
+        new TextInputBuilder()
+          .setCustomId("minecraft_username")
+          .setLabel("Minecraft Username")
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true);
+
+      const row =
+        new ActionRowBuilder()
+          .addComponents(usernameInput);
+
+      modal.addComponents(row);
+
+      await interaction.showModal(modal);
+    }
+
+    // REGISTER MODAL
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId.startsWith("register_modal_")
+    ) {
+
+      const accountType =
+        interaction.customId.replace(
+          "register_modal_",
+          ""
+        );
+
+      const username =
+        interaction.fields.getTextInputValue(
+          "minecraft_username"
+        );
+
+      await Profile.findOneAndUpdate(
+        {
+          userId: interaction.user.id
+        },
+        {
+          userId: interaction.user.id,
+          username,
+          accountType
+        },
+        {
+          upsert: true
+        }
+      );
+
+      const embed =
+        new EmbedBuilder()
+          .setColor("Green")
+          .setTitle("✅ Registration Complete")
+          .setDescription(
+`Username: **${username}**
+Account Type: **${accountType}**
+
+Now go and select your waitlist role below 😈`
+          );
+
+      return interaction.reply({
+        embeds: [embed],
+        ephemeral: true
+      });
+    }
+
+    // WAITLIST SELECT
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === "waitlist_select"
+    ) {
+
+      const gamemode =
+        interaction.values[0];
+
+      const profile =
+        await Profile.findOne({
+          userId: interaction.user.id
+        });
+
+      if (!profile) {
+        return interaction.reply({
+          content:
+            "❌ You must register first.",
+          ephemeral: true
+        });
+      }
+
+      return interaction.reply({
+        content:
+`✅ Waitlist granted for ${gamemode}!`,
+        ephemeral: true
+      });
+    }
+
   }
 };
