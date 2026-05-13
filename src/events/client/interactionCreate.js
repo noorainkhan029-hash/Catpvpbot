@@ -5,39 +5,65 @@ const {
   TextInputStyle,
   ActionRowBuilder,
   StringSelectMenuBuilder,
-  EmbedBuilder,
-  ChannelType,
-  PermissionFlagsBits
+  EmbedBuilder
 } = require("discord.js");
 
-const mongoose = require("mongoose");
-
-const profileSchema = new mongoose.Schema({
-  userId: String,
-  username: String,
-  accountType: String
-});
-
-const Profile =
-  mongoose.models.Profile ||
-  mongoose.model("Profile", profileSchema);
+const profiles = new Map();
+const queues = new Map();
 
 module.exports = {
   name: Events.InteractionCreate,
 
   async execute(interaction) {
 
-    // REGISTER BUTTON
-    if (
-      interaction.isButton() &&
-      interaction.customId === "register_profile"
-    ) {
+    // =========================
+    // SLASH COMMANDS
+    // =========================
 
-      const menu =
-        new ActionRowBuilder().addComponents(
+    if (interaction.isChatInputCommand()) {
+
+      const command =
+        interaction.client.commands.get(
+          interaction.commandName
+        );
+
+      if (!command) return;
+
+      try {
+        await command.execute(interaction);
+      } catch (err) {
+        console.log(err);
+
+        if (!interaction.replied) {
+          await interaction.reply({
+            content: "Error.",
+            ephemeral: true
+          });
+        }
+      }
+    }
+
+    // =========================
+    // REGISTER BUTTON
+    // =========================
+
+    if (interaction.isButton()) {
+
+      // REGISTER BUTTON
+
+      if (
+        interaction.customId ===
+        "register_profile"
+      ) {
+
+        const menu =
           new StringSelectMenuBuilder()
-            .setCustomId("account_select")
-            .setPlaceholder("Select account type")
+            .setCustomId(
+              "account_select"
+            )
+            .setPlaceholder(
+              "Choose account type"
+            )
             .addOptions([
               {
                 label: "Premium",
@@ -47,318 +73,320 @@ module.exports = {
                 label: "Cracked",
                 value: "cracked"
               }
-            ])
-        );
+            ]);
 
-      return interaction.reply({
-        content: "Select account type",
-        components: [menu],
-        ephemeral: true
-      });
-    }
+        const row =
+          new ActionRowBuilder()
+            .addComponents(menu);
 
-    // ACCOUNT SELECT
-    if (
-      interaction.isStringSelectMenu() &&
-      interaction.customId === "account_select"
-    ) {
-
-      const type =
-        interaction.values[0];
-
-      const modal =
-        new ModalBuilder()
-          .setCustomId(`register_${type}`)
-          .setTitle("MCTiers Registration");
-
-      const username =
-        new TextInputBuilder()
-          .setCustomId("mc_username")
-          .setLabel("Minecraft Username")
-          .setStyle(TextInputStyle.Short)
-          .setRequired(true);
-
-      const row =
-        new ActionRowBuilder()
-          .addComponents(username);
-
-      modal.addComponents(row);
-
-      return interaction.showModal(modal);
-    }
-
-    // REGISTER MODAL
-    if (
-      interaction.isModalSubmit() &&
-      interaction.customId.startsWith("register_")
-    ) {
-
-      const accountType =
-        interaction.customId.replace(
-          "register_",
-          ""
-        );
-
-      const username =
-        interaction.fields.getTextInputValue(
-          "mc_username"
-        );
-
-      await Profile.findOneAndUpdate(
-        {
-          userId: interaction.user.id
-        },
-        {
-          userId: interaction.user.id,
-          username,
-          accountType
-        },
-        {
-          upsert: true
-        }
-      );
-
-      return interaction.reply({
-        embeds: [
-          new EmbedBuilder()
-            .setColor("Green")
-            .setTitle("✅ Registration Complete")
-            .setDescription(
-`Username: **${username}**
-Account Type: **${accountType}**
-
-Now select a waitlist role below 😈`
-            )
-        ],
-        ephemeral: true
-      });
-    }
-
-    // WAITLIST ROLE SYSTEM
-    if (
-      interaction.isStringSelectMenu() &&
-      interaction.customId === "waitlist_select"
-    ) {
-
-      const gamemode =
-        interaction.values[0];
-
-      const profile =
-        await Profile.findOne({
-          userId: interaction.user.id
-        });
-
-      if (!profile) {
         return interaction.reply({
           content:
-            "❌ Register first.",
+            "Select account type.",
+          components: [row],
           ephemeral: true
         });
       }
 
-      const roleMap = {
-        sword: "1501876088605773934",
-        nethpot: "1501875903846682634",
-        crystal: "1501875818224423093",
-        axe: "1501875962655146014",
-        mace: "1501876037443911800",
-        smp: "1501876179043483648",
-        diasmp: "1501878748285239346"
-      };
+      // JOIN QUEUE
 
-      const roleId =
-        roleMap[gamemode];
+      if (
+        interaction.customId ===
+        "join_queue"
+      ) {
 
-      const member =
-        interaction.guild.members.cache.get(
+        const channelId =
+          interaction.channel.id;
+
+        if (!queues.has(channelId)) {
+          queues.set(channelId, []);
+        }
+
+        const queue =
+          queues.get(channelId);
+
+        if (
+          queue.includes(
+            interaction.user.id
+          )
+        ) {
+          return interaction.reply({
+            content:
+              "Already in queue.",
+            ephemeral: true
+          });
+        }
+
+        queue.push(
           interaction.user.id
         );
 
-      const role =
-        interaction.guild.roles.cache.get(
+        return interaction.reply({
+          content:
+            "✅ Joined queue.",
+          ephemeral: true
+        });
+      }
+
+      // LEAVE QUEUE
+
+      if (
+        interaction.customId ===
+        "leave_queue"
+      ) {
+
+        const channelId =
+          interaction.channel.id;
+
+        if (!queues.has(channelId)) {
+          return interaction.reply({
+            content:
+              "Queue empty.",
+            ephemeral: true
+          });
+        }
+
+        const queue =
+          queues.get(channelId);
+
+        const index =
+          queue.indexOf(
+            interaction.user.id
+          );
+
+        if (index === -1) {
+          return interaction.reply({
+            content:
+              "Not in queue.",
+            ephemeral: true
+          });
+        }
+
+        queue.splice(index, 1);
+
+        return interaction.reply({
+          content:
+            "❌ Left queue.",
+          ephemeral: true
+        });
+      }
+
+      // NEXT BUTTON
+
+      if (
+        interaction.customId.startsWith(
+          "next_"
+        )
+      ) {
+
+        const channelId =
+          interaction.channel.id;
+
+        const queue =
+          queues.get(channelId) || [];
+
+        if (queue.length === 0) {
+          return interaction.reply({
+            content:
+              "Queue empty.",
+            ephemeral: true
+          });
+        }
+
+        const nextUser =
+          queue.shift();
+
+        const categoryId =
+          "1502168943585132605";
+
+        const channel =
+          await interaction.guild.channels.create({
+            name:
+              `test-${nextUser}`,
+            type: 0,
+            parent: categoryId,
+            permissionOverwrites: [
+              {
+                id:
+                  interaction.guild.id,
+                deny: ["ViewChannel"]
+              },
+              {
+                id: nextUser,
+                allow: [
+                  "ViewChannel",
+                  "SendMessages"
+                ]
+              },
+              {
+                id:
+                  interaction.user.id,
+                allow: [
+                  "ViewChannel",
+                  "SendMessages"
+                ]
+              }
+            ]
+          });
+
+        await channel.send(
+`✅ Test started for <@${nextUser}>`
+        );
+
+        return interaction.reply({
+          content:
+            "Opened test channel.",
+          ephemeral: true
+        });
+      }
+    }
+
+    // =========================
+    // DROPDOWNS
+    // =========================
+
+    if (
+      interaction.isStringSelectMenu()
+    ) {
+
+      // ACCOUNT TYPE
+
+      if (
+        interaction.customId ===
+        "account_select"
+      ) {
+
+        const type =
+          interaction.values[0];
+
+        const modal =
+          new ModalBuilder()
+            .setCustomId(
+              `register_modal_${type}`
+            )
+            .setTitle(
+              "Register Profile"
+            );
+
+        const username =
+          new TextInputBuilder()
+            .setCustomId(
+              "minecraft_username"
+            )
+            .setLabel(
+              "Minecraft Username"
+            )
+            .setStyle(
+              TextInputStyle.Short
+            )
+            .setRequired(true);
+
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(
+            username
+          )
+        );
+
+        return interaction.showModal(
+          modal
+        );
+      }
+
+      // WAITLIST ROLE
+
+      if (
+        interaction.customId ===
+        "gamemode_select"
+      ) {
+
+        const value =
+          interaction.values[0];
+
+        const roles = {
+
+          sword:
+            "1501876660272631889",
+
+          nethpot:
+            "1501876278536573108",
+
+          crystal:
+            "1501872130953052331",
+
+          axe:
+            "1501876832440422564",
+
+          smp:
+            "1501876369477472439",
+
+          mace:
+            "1501876948975095852",
+
+          spearmace:
+            "1501877128155631646"
+        };
+
+        const roleId =
+          roles[value];
+
+        if (!roleId) {
+          return interaction.reply({
+            content:
+              "Role not found.",
+            ephemeral: true
+          });
+        }
+
+        await interaction.member.roles.add(
           roleId
         );
 
-      if (role) {
-        await member.roles.add(role);
-      }
-
-      return interaction.reply({
-        content:
-`✅ Waitlist granted for ${gamemode}`,
-        ephemeral: true
-      });
-    }
-
-    // HT/LT RESULT SYSTEM
-    if (
-      interaction.isStringSelectMenu() &&
-      interaction.customId.startsWith(
-        "result_select_"
-      )
-    ) {
-
-      const userId =
-        interaction.customId.replace(
-          "result_select_",
-          ""
-        );
-
-      const result =
-        interaction.values[0];
-
-      const member =
-        await interaction.guild.members.fetch(
-          userId
-        );
-
-      let role =
-        interaction.guild.roles.cache.find(
-          r => r.name === result
-        );
-
-      // CREATE ROLE IF MISSING
-      if (!role) {
-
-        role =
-          await interaction.guild.roles.create({
-            name: result,
-            reason: "Tier Role"
-          });
-      }
-
-      await member.roles.add(role);
-
-      return interaction.reply({
-        content:
-`✅ ${member.user.username} received ${result}`,
-        ephemeral: true
-      });
-    }
-
-    // NEXT BUTTON
-    if (
-      interaction.isButton() &&
-      interaction.customId.startsWith(
-        "next_"
-      )
-    ) {
-
-      const queueUserId =
-        interaction.customId.replace(
-          "next_",
-          ""
-        );
-
-      const queueUser =
-        await interaction.guild.members.fetch(
-          queueUserId
-        );
-
-      const tester =
-        interaction.member;
-
-      const channel =
-        await interaction.guild.channels.create({
-          name: `test-${queueUser.user.username}`,
-          type: ChannelType.GuildText,
-          parent:
-            "1502168943585132605",
-
-          permissionOverwrites: [
-            {
-              id: interaction.guild.id,
-              deny: [
-                PermissionFlagsBits.ViewChannel
-              ]
-            },
-            {
-              id: tester.id,
-              allow: [
-                PermissionFlagsBits.ViewChannel
-              ]
-            },
-            {
-              id: queueUser.id,
-              allow: [
-                PermissionFlagsBits.ViewChannel
-              ]
-            }
-          ]
+        return interaction.reply({
+          content:
+`✅ Waitlist granted for ${value}`,
+          ephemeral: true
         });
-
-      const resultMenu =
-        new ActionRowBuilder().addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId(
-              `result_select_${queueUser.id}`
-            )
-            .setPlaceholder(
-              "Select test result"
-            )
-            .addOptions([
-              {
-                label: "HT5",
-                value: "HT5"
-              },
-              {
-                label: "HT4",
-                value: "HT4"
-              },
-              {
-                label: "HT3",
-                value: "HT3"
-              },
-              {
-                label: "HT2",
-                value: "HT2"
-              },
-              {
-                label: "HT1",
-                value: "HT1"
-              },
-              {
-                label: "LT1",
-                value: "LT1"
-              },
-              {
-                label: "LT2",
-                value: "LT2"
-              },
-              {
-                label: "LT3",
-                value: "LT3"
-              },
-              {
-                label: "LT4",
-                value: "LT4"
-              },
-              {
-                label: "LT5",
-                value: "LT5"
-              }
-            ])
-        );
-
-      await channel.send({
-        embeds: [
-          new EmbedBuilder()
-            .setColor("Green")
-            .setTitle("✅ Test Started")
-            .setDescription(
-`Tester: ${tester}
-Player: ${queueUser}`
-            )
-        ],
-        components: [resultMenu]
-      });
-
-      return interaction.reply({
-        content:
-`✅ Test channel created: ${channel}`,
-        ephemeral: true
-      });
+      }
     }
 
+    // =========================
+    // MODAL SUBMIT
+    // =========================
+
+    if (interaction.isModalSubmit()) {
+
+      if (
+        interaction.customId.startsWith(
+          "register_modal_"
+        )
+      ) {
+
+        const type =
+          interaction.customId.replace(
+            "register_modal_",
+            ""
+          );
+
+        const username =
+          interaction.fields.getTextInputValue(
+            "minecraft_username"
+          );
+
+        profiles.set(
+          interaction.user.id,
+          {
+            username,
+            type
+          }
+        );
+
+        return interaction.reply({
+          content:
+`✅ Registered as ${username} (${type})
+
+Now select your waitlist role.`,
+          ephemeral: true
+        });
+      }
+    }
   }
 };
