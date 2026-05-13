@@ -4,12 +4,14 @@ const {
 
 const queues = {};
 
+const TEST_CATEGORY_ID = "1502168943585132605";
+
 module.exports = {
   name: "interactionCreate",
 
   async execute(interaction, client) {
 
-    // SLASH COMMANDS
+    // COMMANDS
     if (interaction.isChatInputCommand()) {
 
       const command = client.commands.get(interaction.commandName);
@@ -20,32 +22,28 @@ module.exports = {
         await command.execute(interaction);
       } catch (error) {
         console.log(error);
-
-        if (!interaction.replied) {
-          await interaction.reply({
-            content: "Command error.",
-            ephemeral: true
-          });
-        }
       }
     }
 
     // BUTTONS
     if (interaction.isButton()) {
 
+      const split = interaction.customId.split("_");
+
+      const action = split[0];
+      const gamemode = split[1];
+
       const messageId = interaction.message.id;
 
-      // CREATE QUEUE
       if (!queues[messageId]) {
         queues[messageId] = [];
       }
 
-      // JOIN BUTTON
-      if (interaction.customId === "join_queue") {
+      const queue = queues[messageId];
 
-        const queue = queues[messageId];
+      // JOIN
+      if (action === "join") {
 
-        // ALREADY IN QUEUE
         if (queue.includes(interaction.user.id)) {
           return interaction.reply({
             content: "You are already in queue.",
@@ -53,34 +51,73 @@ module.exports = {
           });
         }
 
-        // ADD USER
         queue.push(interaction.user.id);
 
-        // FORMAT QUEUE
-        const formattedQueue = queue
-          .map((id, index) => `${index + 1}. <@${id}>`)
-          .join("\n");
+        const formattedQueue = queue.length
+          ? queue.map((id, index) =>
+              `${index + 1}. <@${id}>`
+            ).join("\n")
+          : "No players in queue.";
 
-        // NEW EMBED
         const embed = new EmbedBuilder()
           .setColor(0x00ff00)
-          .setTitle("✅ Sword Tester Available!")
+          .setTitle(`✅ ${gamemode} Tester Available!`)
           .setDescription(
-            `Queue is now open.\n\n📋 **Queue**\n${formattedQueue}`
+            `The queue is now open and updates in real-time.\n\n` +
+            `📋 **Queue**\n` +
+            `${formattedQueue}\n\n` +
+            `🧑‍💻 **Active Tester**\n` +
+            `${interaction.message.interaction.user}\n\n` +
+            `🕒 **Last Refresh**\n` +
+            `${new Date().toLocaleTimeString()}`
           );
 
-        // UPDATE MESSAGE
         await interaction.update({
           embeds: [embed]
         });
       }
 
-      // NEXT BUTTON
-      if (interaction.customId === "next_queue") {
+      // LEAVE
+      if (action === "leave") {
 
-        const queue = queues[messageId];
+        const index = queue.indexOf(interaction.user.id);
 
-        // EMPTY
+        if (index === -1) {
+          return interaction.reply({
+            content: "You are not in queue.",
+            ephemeral: true
+          });
+        }
+
+        queue.splice(index, 1);
+
+        const formattedQueue = queue.length
+          ? queue.map((id, index) =>
+              `${index + 1}. <@${id}>`
+            ).join("\n")
+          : "No players in queue.";
+
+        const embed = new EmbedBuilder()
+          .setColor(0x00ff00)
+          .setTitle(`✅ ${gamemode} Tester Available!`)
+          .setDescription(
+            `The queue is now open and updates in real-time.\n\n` +
+            `📋 **Queue**\n` +
+            `${formattedQueue}\n\n` +
+            `🧑‍💻 **Active Tester**\n` +
+            `${interaction.message.interaction.user}\n\n` +
+            `🕒 **Last Refresh**\n` +
+            `${new Date().toLocaleTimeString()}`
+          );
+
+        await interaction.update({
+          embeds: [embed]
+        });
+      }
+
+      // NEXT
+      if (action === "next") {
+
         if (!queue.length) {
           return interaction.reply({
             content: "Queue is empty.",
@@ -88,30 +125,37 @@ module.exports = {
           });
         }
 
-        // REMOVE FIRST PLAYER
         const nextPlayer = queue.shift();
 
-        // FORMAT QUEUE
         const formattedQueue = queue.length
-          ? queue.map((id, index) => `${index + 1}. <@${id}>`).join("\n")
+          ? queue.map((id, index) =>
+              `${index + 1}. <@${id}>`
+            ).join("\n")
           : "No players in queue.";
 
-        // UPDATE EMBED
         const embed = new EmbedBuilder()
           .setColor(0x00ff00)
-          .setTitle("✅ Sword Tester Available!")
+          .setTitle(`✅ ${gamemode} Tester Available!`)
           .setDescription(
-            `📋 **Queue**\n${formattedQueue}\n\n🎮 Testing: <@${nextPlayer}>`
+            `The queue is now open and updates in real-time.\n\n` +
+            `📋 **Queue**\n` +
+            `${formattedQueue}\n\n` +
+            `🧑‍💻 **Active Tester**\n` +
+            `${interaction.message.interaction.user}\n\n` +
+            `🕒 **Last Refresh**\n` +
+            `${new Date().toLocaleTimeString()}`
           );
 
         await interaction.update({
           embeds: [embed]
         });
 
-        // CREATE TEST CHANNEL
+        // CREATE PRIVATE CHANNEL
         const channel = await interaction.guild.channels.create({
           name: `test-${nextPlayer}`,
           type: 0,
+          parent: TEST_CATEGORY_ID,
+
           permissionOverwrites: [
             {
               id: interaction.guild.id,
@@ -119,11 +163,17 @@ module.exports = {
             },
             {
               id: nextPlayer,
-              allow: ["ViewChannel", "SendMessages"]
+              allow: [
+                "ViewChannel",
+                "SendMessages"
+              ]
             },
             {
               id: interaction.user.id,
-              allow: ["ViewChannel", "SendMessages"]
+              allow: [
+                "ViewChannel",
+                "SendMessages"
+              ]
             }
           ]
         });
@@ -131,6 +181,12 @@ module.exports = {
         await channel.send(
           `✅ Test started for <@${nextPlayer}>`
         );
+      }
+
+      // CLOSE
+      if (action === "close") {
+
+        await interaction.message.delete();
       }
     }
   }
