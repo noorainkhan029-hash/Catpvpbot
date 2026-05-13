@@ -6,128 +6,323 @@ const {
     ButtonStyle
 } = require("discord.js");
 
-const Queue = require("../../models/Queue");
-
 module.exports = {
 
     data: new SlashCommandBuilder()
+
         .setName("openqueue")
-        .setDescription("Open an MCTiers queue")
+
+        .setDescription("Open queue panel")
 
         .addStringOption(option =>
+
             option
+
                 .setName("gamemode")
+
                 .setDescription("Select gamemode")
+
                 .setRequired(true)
+
                 .addChoices(
-                    {
-                        name: "Nodebuff",
-                        value: "Nodebuff"
-                    },
+
                     {
                         name: "Crystal",
-                        value: "Crystal"
+                        value: "crystal"
                     },
+
                     {
-                        name: "SMP",
-                        value: "SMP"
+                        name: "Sword",
+                        value: "sword"
                     },
+
                     {
                         name: "Axe",
-                        value: "Axe"
+                        value: "axe"
+                    },
+
+                    {
+                        name: "SMP",
+                        value: "smp"
+                    },
+
+                    {
+                        name: "Nethpot",
+                        value: "nethpot"
+                    },
+
+                    {
+                        name: "Mace",
+                        value: "mace"
+                    },
+
+                    {
+                        name: "Spear & Mace",
+                        value: "spearmace"
                     }
                 )
         ),
 
     async execute(interaction) {
 
+        // =========================
+        // TESTER ROLE
+        // =========================
+
+        const testerRole =
+            "1501510241928609863";
+
+        if (
+            !interaction.member.roles.cache.has(
+                testerRole
+            )
+        ) {
+
+            return interaction.reply({
+
+                content:
+                    "❌ Only testers can use this command.",
+
+                ephemeral: true
+            });
+        }
+
+        // =========================
+        // ALL GAMEMODES
+        // =========================
+
+        const gamemodes = {
+
+            crystal: {
+
+                role:
+                    "1501872130953052331",
+
+                cooldown:
+                    "1501882727702728734",
+
+                channel:
+                    "1501875818224423093"
+            },
+
+            sword: {
+
+                role:
+                    "1501876660272631889",
+
+                cooldown:
+                    "1501883230259773551",
+
+                channel:
+                    "1501876088605773934"
+            },
+
+            axe: {
+
+                role:
+                    "1501876832440422564",
+
+                cooldown:
+                    "1501883315223924846",
+
+                channel:
+                    "1501875962655146014"
+            },
+
+            smp: {
+
+                role:
+                    "1501876369477472439",
+
+                cooldown:
+                    "1501882937153421332",
+
+                channel:
+                    "1501876179043483648"
+            },
+
+            nethpot: {
+
+                role:
+                    "1501876278536573108",
+
+                cooldown:
+                    "1501883072654737408",
+
+                channel:
+                    "1501875903846682634"
+            },
+
+            mace: {
+
+                role:
+                    "1501876948975095852",
+
+                cooldown:
+                    "1501882427046629566",
+
+                channel:
+                    "1501876037443911800"
+            },
+
+            spearmace: {
+
+                role:
+                    "1501877128155631646",
+
+                cooldown:
+                    "1501883162912096326",
+
+                channel:
+                    "1501878748285239346"
+            }
+        };
+
+        // =========================
+        // SELECTED GAMEMODE
+        // =========================
+
         const gamemode =
             interaction.options.getString(
                 "gamemode"
             );
 
-        const embed = new EmbedBuilder()
+        const config =
+            gamemodes[gamemode];
 
-            .setColor("#57F287")
-
-            .setTitle(
-                `✅ ${gamemode} Queue Available`
-            )
-
-            .setDescription(
-`The queue is now open and updates in real-time.
-
-## 📋 Queue
-No users in queue.
-
-## 🧑‍💻 Active Tester
-<@${interaction.user.id}>
-
-## 🕒 Last Refresh
-<t:${Math.floor(Date.now() / 1000)}:R>`
-            )
-
-            .setFooter({
-                text: "MCTiers Queue"
-            });
-
-        const buttons =
-            new ActionRowBuilder().addComponents(
-
-                new ButtonBuilder()
-                    .setCustomId("join_queue")
-                    .setLabel("Join")
-                    .setStyle(ButtonStyle.Success),
-
-                new ButtonBuilder()
-                    .setCustomId("leave_queue")
-                    .setLabel("Leave")
-                    .setStyle(ButtonStyle.Secondary),
-
-                new ButtonBuilder()
-                    .setCustomId("next_queue")
-                    .setLabel("Next")
-                    .setStyle(ButtonStyle.Primary),
-
-                new ButtonBuilder()
-                    .setCustomId("close_queue")
-                    .setLabel("Close")
-                    .setStyle(ButtonStyle.Danger)
+        const channel =
+            interaction.guild.channels.cache.get(
+                config.channel
             );
 
-        const message =
-            await interaction.channel.send({
+        if (!channel) {
 
-                embeds: [embed],
+            return interaction.reply({
 
-                components: [buttons]
+                content:
+                    "❌ Channel not found.",
+
+                ephemeral: true
             });
+        }
 
-        await Queue.findOneAndDelete({
-            channelId: interaction.channel.id
+        // =========================
+        // QUEUE EMBED
+        // =========================
+
+        const embed =
+            new EmbedBuilder()
+
+                .setColor("#57F287")
+
+                .setTitle(
+                    "✅ Queue Available!"
+                )
+
+                .setDescription(
+`The queue is now open and updates in real-time.
+
+📋 Queue
+No users in queue.
+
+🧑‍💻 Active Tester
+${interaction.user}
+
+🕒 Last Refresh
+<t:${Math.floor(Date.now() / 1000)}:R>
+
+MCTiers Queue`
+                )
+
+                .setFooter({
+
+                    text:
+                        `${gamemode.toUpperCase()} Queue`
+                })
+
+                .setTimestamp();
+
+        // =========================
+        // BUTTONS
+        // =========================
+
+        const buttons =
+            new ActionRowBuilder()
+
+                .addComponents(
+
+                    new ButtonBuilder()
+
+                        .setCustomId(
+                            "join_queue"
+                        )
+
+                        .setLabel(
+                            "Join"
+                        )
+
+                        .setStyle(
+                            ButtonStyle.Success
+                        ),
+
+                    new ButtonBuilder()
+
+                        .setCustomId(
+                            "leave_queue"
+                        )
+
+                        .setLabel(
+                            "Leave"
+                        )
+
+                        .setStyle(
+                            ButtonStyle.Secondary
+                        ),
+
+                    new ButtonBuilder()
+
+                        .setCustomId(
+                            "next_queue"
+                        )
+
+                        .setLabel(
+                            "Next"
+                        )
+
+                        .setStyle(
+                            ButtonStyle.Primary
+                        ),
+
+                    new ButtonBuilder()
+
+                        .setCustomId(
+                            "close_queue"
+                        )
+
+                        .setLabel(
+                            "Close"
+                        )
+
+                        .setStyle(
+                            ButtonStyle.Danger
+                        )
+                );
+
+        // =========================
+        // SEND PANEL
+        // =========================
+
+        await channel.send({
+
+            embeds: [embed],
+
+            components: [buttons]
         });
 
-        await Queue.create({
-
-            guildId: interaction.guild.id,
-
-            channelId: interaction.channel.id,
-
-            messageId: message.id,
-
-            gamemode,
-
-            testerId: interaction.user.id,
-
-            users: [],
-
-            isOpen: true
-        });
-
-        await interaction.reply({
+        return interaction.reply({
 
             content:
-                `✅ ${gamemode} queue opened.`,
+`✅ ${gamemode} queue opened successfully.`,
 
             ephemeral: true
         });
