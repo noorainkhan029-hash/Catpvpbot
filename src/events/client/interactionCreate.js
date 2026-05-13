@@ -1,98 +1,29 @@
-const {
-    Events
-} = require("discord.js");
-
 module.exports = {
+    name: "interactionCreate",
 
-    name: Events.InteractionCreate,
+    async execute(interaction) {
 
-    async execute(interaction, client) {
+        if (!interaction.isChatInputCommand()) return;
 
-        // =========================
-        // SLASH COMMANDS
-        // =========================
+        const command = interaction.client.commands.get(
+            interaction.commandName
+        );
 
-        if (interaction.isChatInputCommand()) {
+        if (!command) return;
 
-            const command =
-                client.commands.get(
-                    interaction.commandName
-                );
+        try {
+            await command.execute(interaction);
+        } catch (error) {
+            console.error(error);
 
-            if (!command) return;
-
-            try {
-
-                // IMPORTANT FIX
-                await command.execute(
-                    interaction,
-                    client
-                );
-
-            } catch (err) {
-
-                console.log(err);
-
-                if (
-                    interaction.replied ||
-                    interaction.deferred
-                ) {
-
-                    await interaction.followUp({
-
-                        content:
-                            "❌ Command crashed.",
-
-                        ephemeral: true
-                    });
-
-                } else {
-
-                    await interaction.reply({
-
-                        content:
-                            "❌ Command crashed.",
-
-                        ephemeral: true
-                    });
-                }
-            }
-        }
-
-        // =========================
-        // BUTTONS / DROPDOWNS
-        // =========================
-
-        if (
-            interaction.isButton() ||
-            interaction.isStringSelectMenu() ||
-            interaction.isModalSubmit()
-        ) {
-
-            try {
-
-                const event =
-                    require("./interactions");
-
-                await event.execute(
-                    interaction,
-                    client
-                );
-
-            } catch (err) {
-
-                console.log(err);
-
-                if (
-                    interaction.replied ||
-                    interaction.deferred
-                ) return;
-
+            if (interaction.replied || interaction.deferred) {
+                await interaction.followUp({
+                    content: "❌ Command crashed.",
+                    ephemeral: true
+                });
+            } else {
                 await interaction.reply({
-
-                    content:
-                        "❌ Interaction crashed.",
-
+                    content: "❌ Command crashed.",
                     ephemeral: true
                 });
             }
