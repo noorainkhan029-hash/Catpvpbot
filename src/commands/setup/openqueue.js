@@ -194,7 +194,8 @@ module.exports = {
             interaction.guild.channels.cache.get(
                 config.channel
             );
-
+console.log(config);
+console.log(channel);
         if (!channel) {
 
             return interaction.reply({
