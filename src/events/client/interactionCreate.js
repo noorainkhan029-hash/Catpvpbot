@@ -13,308 +13,292 @@ const TEST_CATEGORY_ID = "1502168943585132605";
 
 const queues = {};
 
-module.exports = async (interaction) => {
+module.exports = {
+    name: "interactionCreate",
 
-    // =========================
-    // SLASH COMMAND
-    // =========================
-    if (interaction.isChatInputCommand()) {
-
-        if (interaction.commandName === "openqueue") {
-
-            const gamemode =
-                interaction.options.getString("gamemode");
-
-            queues[gamemode] = {
-                players: [],
-                tester: interaction.user.id
-            };
-
-            const embed = new EmbedBuilder()
-                .setColor("Green")
-                .setTitle(`✅ ${gamemode} Tester Available!`)
-                .setDescription(
-                    `The queue is now open and updates in real-time.\n\n` +
-                    `📋 **Queue**\nNo players in queue.\n\n` +
-                    `🧑‍💻 **Active Tester**\n<@${interaction.user.id}>\n\n` +
-                    `🕒 **Last Refresh**\n<t:${Math.floor(Date.now()/1000)}:T>`
-                );
-
-            const row = new ActionRowBuilder()
-                .addComponents(
-                    new ButtonBuilder()
-                        .setCustomId(`join_${gamemode}`)
-                        .setLabel("Join")
-                        .setStyle(ButtonStyle.Success),
-
-                    new ButtonBuilder()
-                        .setCustomId(`leave_${gamemode}`)
-                        .setLabel("Leave")
-                        .setStyle(ButtonStyle.Secondary),
-
-                    new ButtonBuilder()
-                        .setCustomId(`next_${gamemode}`)
-                        .setLabel("Next")
-                        .setStyle(ButtonStyle.Primary),
-
-                    new ButtonBuilder()
-                        .setCustomId(`close_${gamemode}`)
-                        .setLabel("Close")
-                        .setStyle(ButtonStyle.Danger)
-                );
-
-            await interaction.reply({
-                content: `✅ Opened ${gamemode} queue.`,
-                ephemeral: true
-            });
-
-            const msg = await interaction.channel.send({
-                content: `@here ${gamemode} queue is now open.`,
-                embeds: [embed],
-                components: [row]
-            });
-
-            queues[gamemode].messageId = msg.id;
-            queues[gamemode].channelId = interaction.channel.id;
-        }
-    }
-
-    // =========================
-    // BUTTONS
-    // =========================
-    if (interaction.isButton()) {
-
-        const parts =
-            interaction.customId.split("_");
-
-        const action = parts[0];
-        const gamemode = parts[1];
-
-        if (!queues[gamemode]) {
-            return interaction.reply({
-                content: "❌ Queue not found.",
-                ephemeral: true
-            });
-        }
+    async execute(interaction) {
 
         // =========================
-        // JOIN
+        // OPENQUEUE COMMAND
         // =========================
-        if (action === "join") {
+        if (interaction.isChatInputCommand()) {
 
-            await interaction.deferReply({
-                ephemeral: true
-            });
+            if (interaction.commandName === "openqueue") {
 
-            if (
-                queues[gamemode].players.includes(
-                    interaction.user.id
-                )
-            ) {
-                return interaction.editReply({
-                    content: "❌ Already in queue."
-                });
-            }
+                const gamemode =
+                    interaction.options.getString("gamemode");
 
-            queues[gamemode].players.push(
-                interaction.user.id
-            );
+                queues[gamemode] = {
+                    players: [],
+                    tester: interaction.user.id
+                };
 
-            await updateQueue(interaction, gamemode);
-
-            return interaction.editReply({
-                content: "✅ Joined queue."
-            });
-        }
-
-        // =========================
-        // LEAVE
-        // =========================
-        if (action === "leave") {
-
-            await interaction.deferReply({
-                ephemeral: true
-            });
-
-            queues[gamemode].players =
-                queues[gamemode].players.filter(
-                    x => x !== interaction.user.id
-                );
-
-            await updateQueue(interaction, gamemode);
-
-            return interaction.editReply({
-                content: "✅ Left queue."
-            });
-        }
-
-        // =========================
-        // TESTER ONLY
-        // =========================
-        if (
-            action === "next" ||
-            action === "close"
-        ) {
-
-            if (
-                !interaction.member.roles.cache.has(
-                    TESTER_ROLE_ID
-                )
-            ) {
-                return interaction.reply({
-                    content: "❌ Tester only.",
-                    ephemeral: true
-                });
-            }
-        }
-
-        // =========================
-        // NEXT
-        // =========================
-        if (action === "next") {
-
-            await interaction.deferReply({
-                ephemeral: true
-            });
-
-            const nextPlayer =
-                queues[gamemode].players.shift();
-
-            if (!nextPlayer) {
-                return interaction.editReply({
-                    content: "❌ No players in queue."
-                });
-            }
-
-            const testChannel =
-                await interaction.guild.channels.create({
-                    name: `test-${nextPlayer}`,
-                    type: ChannelType.GuildText,
-                    parent: TEST_CATEGORY_ID,
-
-                    permissionOverwrites: [
-                        {
-                            id: interaction.guild.id,
-                            deny: [
-                                PermissionsBitField.Flags
-                                    .ViewChannel
-                            ]
-                        },
-
-                        {
-                            id: nextPlayer,
-                            allow: [
-                                PermissionsBitField.Flags
-                                    .ViewChannel,
-
-                                PermissionsBitField.Flags
-                                    .SendMessages
-                            ]
-                        },
-
-                        {
-                            id: interaction.user.id,
-                            allow: [
-                                PermissionsBitField.Flags
-                                    .ViewChannel,
-
-                                PermissionsBitField.Flags
-                                    .SendMessages
-                            ]
-                        }
-                    ]
-                });
-
-            const dropdown =
-                new ActionRowBuilder()
-                    .addComponents(
-                        new StringSelectMenuBuilder()
-                            .setCustomId("result_select")
-                            .setPlaceholder(
-                                "Select Result"
-                            )
-                            .addOptions([
-                                {
-                                    label: "HT",
-                                    value: "HT"
-                                },
-
-                                {
-                                    label: "LT",
-                                    value: "LT"
-                                }
-                            ])
+                const embed = new EmbedBuilder()
+                    .setColor("Green")
+                    .setTitle(`✅ ${gamemode} Tester Available!`)
+                    .setDescription(
+                        `The queue is now open and updates in real-time.\n\n` +
+                        `📋 **Queue**\nNo players in queue.\n\n` +
+                        `🧑‍💻 **Active Tester**\n<@${interaction.user.id}>\n\n` +
+                        `🕒 **Last Refresh**\n<t:${Math.floor(Date.now()/1000)}:T>`
                     );
 
-            await testChannel.send({
-                content:
-                    `✅ Test started for <@${nextPlayer}>`,
-                components: [dropdown]
-            });
+                const row = new ActionRowBuilder()
+                    .addComponents(
+                        new ButtonBuilder()
+                            .setCustomId(`join_${gamemode}`)
+                            .setLabel("Join")
+                            .setStyle(ButtonStyle.Success),
 
-            await updateQueue(interaction, gamemode);
+                        new ButtonBuilder()
+                            .setCustomId(`leave_${gamemode}`)
+                            .setLabel("Leave")
+                            .setStyle(ButtonStyle.Secondary),
 
-            return interaction.editReply({
-                content: "✅ Next player called."
-            });
+                        new ButtonBuilder()
+                            .setCustomId(`next_${gamemode}`)
+                            .setLabel("Next")
+                            .setStyle(ButtonStyle.Primary),
+
+                        new ButtonBuilder()
+                            .setCustomId(`close_${gamemode}`)
+                            .setLabel("Close")
+                            .setStyle(ButtonStyle.Danger)
+                    );
+
+                await interaction.reply({
+                    content: `✅ Opened ${gamemode} queue.`,
+                    ephemeral: true
+                });
+
+                const msg = await interaction.channel.send({
+                    content: `@here ${gamemode} queue is now open.`,
+                    embeds: [embed],
+                    components: [row]
+                });
+
+                queues[gamemode].messageId = msg.id;
+                queues[gamemode].channelId = interaction.channel.id;
+            }
         }
 
         // =========================
-        // CLOSE
+        // BUTTONS
         // =========================
-        if (action === "close") {
+        if (interaction.isButton()) {
 
-            await interaction.deferReply({
-                ephemeral: true
-            });
+            const parts = interaction.customId.split("_");
 
-            delete queues[gamemode];
+            const action = parts[0];
+            const gamemode = parts[1];
 
-            await interaction.message.edit({
-                content: "🔒 Queue closed.",
-                embeds: [],
-                components: []
-            });
-
-            return interaction.editReply({
-                content: "✅ Queue closed."
-            });
-        }
-    }
-
-    // =========================
-    // DROPDOWN
-    // =========================
-    if (interaction.isStringSelectMenu()) {
-
-        if (
-            interaction.customId === "result_select"
-        ) {
-
-            if (
-                !interaction.member.roles.cache.has(
-                    TESTER_ROLE_ID
-                )
-            ) {
+            if (!queues[gamemode]) {
                 return interaction.reply({
-                    content: "❌ Tester only.",
+                    content: "❌ Queue not found.",
                     ephemeral: true
                 });
             }
 
-            const result =
-                interaction.values[0];
+            // JOIN
+            if (action === "join") {
 
-            return interaction.reply({
-                content:
-                    `✅ Result Selected: ${result}`
-            });
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
+                if (
+                    queues[gamemode].players.includes(
+                        interaction.user.id
+                    )
+                ) {
+                    return interaction.editReply({
+                        content: "❌ Already in queue."
+                    });
+                }
+
+                queues[gamemode].players.push(
+                    interaction.user.id
+                );
+
+                await updateQueue(interaction, gamemode);
+
+                return interaction.editReply({
+                    content: "✅ Joined queue."
+                });
+            }
+
+            // LEAVE
+            if (action === "leave") {
+
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
+                queues[gamemode].players =
+                    queues[gamemode].players.filter(
+                        x => x !== interaction.user.id
+                    );
+
+                await updateQueue(interaction, gamemode);
+
+                return interaction.editReply({
+                    content: "✅ Left queue."
+                });
+            }
+
+            // TESTER ONLY
+            if (
+                action === "next" ||
+                action === "close"
+            ) {
+
+                if (
+                    !interaction.member.roles.cache.has(
+                        TESTER_ROLE_ID
+                    )
+                ) {
+                    return interaction.reply({
+                        content: "❌ Tester only.",
+                        ephemeral: true
+                    });
+                }
+            }
+
+            // NEXT
+            if (action === "next") {
+
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
+                const nextPlayer =
+                    queues[gamemode].players.shift();
+
+                if (!nextPlayer) {
+                    return interaction.editReply({
+                        content: "❌ No players in queue."
+                    });
+                }
+
+                const testChannel =
+                    await interaction.guild.channels.create({
+                        name: `test-${nextPlayer}`,
+                        type: ChannelType.GuildText,
+                        parent: TEST_CATEGORY_ID,
+
+                        permissionOverwrites: [
+                            {
+                                id: interaction.guild.id,
+                                deny: [
+                                    PermissionsBitField.Flags.ViewChannel
+                                ]
+                            },
+
+                            {
+                                id: nextPlayer,
+                                allow: [
+                                    PermissionsBitField.Flags.ViewChannel,
+                                    PermissionsBitField.Flags.SendMessages
+                                ]
+                            },
+
+                            {
+                                id: interaction.user.id,
+                                allow: [
+                                    PermissionsBitField.Flags.ViewChannel,
+                                    PermissionsBitField.Flags.SendMessages
+                                ]
+                            }
+                        ]
+                    });
+
+                const dropdown =
+                    new ActionRowBuilder()
+                        .addComponents(
+                            new StringSelectMenuBuilder()
+                                .setCustomId("result_select")
+                                .setPlaceholder("Select Result")
+                                .addOptions([
+                                    {
+                                        label: "HT",
+                                        value: "HT"
+                                    },
+
+                                    {
+                                        label: "LT",
+                                        value: "LT"
+                                    }
+                                ])
+                        );
+
+                await testChannel.send({
+                    content:
+                        `✅ Test started for <@${nextPlayer}>`,
+                    components: [dropdown]
+                });
+
+                await updateQueue(interaction, gamemode);
+
+                return interaction.editReply({
+                    content: "✅ Next player called."
+                });
+            }
+
+            // CLOSE
+            if (action === "close") {
+
+                await interaction.deferReply({
+                    ephemeral: true
+                });
+
+                delete queues[gamemode];
+
+                await interaction.message.edit({
+                    content: "🔒 Queue closed.",
+                    embeds: [],
+                    components: []
+                });
+
+                return interaction.editReply({
+                    content: "✅ Queue closed."
+                });
+            }
+        }
+
+        // =========================
+        // DROPDOWN
+        // =========================
+        if (interaction.isStringSelectMenu()) {
+
+            if (
+                interaction.customId === "result_select"
+            ) {
+
+                if (
+                    !interaction.member.roles.cache.has(
+                        TESTER_ROLE_ID
+                    )
+                ) {
+                    return interaction.reply({
+                        content: "❌ Tester only.",
+                        ephemeral: true
+                    });
+                }
+
+                const result =
+                    interaction.values[0];
+
+                return interaction.reply({
+                    content:
+                        `✅ Result Selected: ${result}`
+                });
+            }
         }
     }
 };
 
 // =========================
-// UPDATE EMBED
+// UPDATE QUEUE
 // =========================
 async function updateQueue(
     interaction,
@@ -336,11 +320,11 @@ async function updateQueue(
     const list =
         queue.players.length > 0
             ? queue.players
-                  .map(
-                      (x, i) =>
-                          `${i + 1}. <@${x}>`
-                  )
-                  .join("\n")
+                .map(
+                    (x, i) =>
+                        `${i + 1}. <@${x}>`
+                )
+                .join("\n")
             : "No players in queue.";
 
     const embed = new EmbedBuilder()
@@ -380,4 +364,4 @@ async function updateQueue(
         embeds: [embed],
         components: [row]
     });
-        }
+}
