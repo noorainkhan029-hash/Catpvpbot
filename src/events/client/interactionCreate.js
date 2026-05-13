@@ -5,10 +5,16 @@ const {
     StringSelectMenuBuilder,
     ModalBuilder,
     TextInputBuilder,
-    TextInputStyle
+    TextInputStyle,
+    ChannelType,
+    PermissionFlagsBits
 } = require("discord.js");
 
 const Profile = require("../../models/Profile");
+
+const {
+    sendTestPanel
+} = require("../../utils/testPanel");
 
 module.exports = {
 
@@ -22,6 +28,7 @@ module.exports = {
 
         if (interaction.isButton()) {
 
+            // REGISTER BUTTON
             if (
                 interaction.customId ===
                 "register_profile"
@@ -80,6 +87,132 @@ module.exports = {
                     ephemeral: true
                 });
             }
+
+            // =========================
+            // NEXT BUTTON
+            // =========================
+
+            if (
+                interaction.customId ===
+                "next_queue"
+            ) {
+
+                const testerRole =
+                    "1501510241928609863";
+
+                if (
+                    !interaction.member.roles.cache.has(
+                        testerRole
+                    )
+                ) {
+
+                    return interaction.reply({
+
+                        content:
+                            "❌ Only testers can use this button.",
+
+                        ephemeral: true
+                    });
+                }
+
+                // FIRST USER IN QUEUE
+                const mentions =
+                    interaction.message.embeds[0]
+                        ?.description
+                        ?.match(
+                            /<@(\\d+)>/g
+                        );
+
+                if (
+                    !mentions ||
+                    mentions.length === 0
+                ) {
+
+                    return interaction.reply({
+
+                        content:
+                            "❌ Queue is empty.",
+
+                        ephemeral: true
+                    });
+                }
+
+                const firstUser =
+                    mentions[0]
+                        .replace("<@", "")
+                        .replace(">", "");
+
+                const member =
+                    await interaction.guild.members.fetch(
+                        firstUser
+                    );
+
+                // CREATE CHANNEL
+                const channel =
+                    await interaction.guild.channels.create({
+
+                        name:
+`test-${member.user.username}`,
+
+                        parent:
+"1502168943585132605",
+
+                        type:
+                            ChannelType.GuildText,
+
+                        permissionOverwrites: [
+
+                            {
+                                id:
+                                    interaction.guild.id,
+
+                                deny: [
+                                    PermissionFlagsBits.ViewChannel
+                                ]
+                            },
+
+                            {
+                                id:
+                                    member.id,
+
+                                allow: [
+                                    PermissionFlagsBits.ViewChannel,
+                                    PermissionFlagsBits.SendMessages
+                                ]
+                            },
+
+                            {
+                                id:
+                                    interaction.user.id,
+
+                                allow: [
+                                    PermissionFlagsBits.ViewChannel,
+                                    PermissionFlagsBits.SendMessages
+                                ]
+                            }
+                        ]
+                    });
+
+                // SEND TEST PANEL
+                await sendTestPanel(
+
+                    channel,
+
+                    member,
+
+                    interaction.user,
+
+                    "Unknown"
+                );
+
+                return interaction.reply({
+
+                    content:
+`✅ Created ${channel}`,
+
+                    ephemeral: true
+                });
+            }
         }
 
         // =========================
@@ -90,10 +223,7 @@ module.exports = {
             interaction.isStringSelectMenu()
         ) {
 
-            // =========================
             // ACCOUNT SELECT
-            // =========================
-
             if (
                 interaction.customId ===
                 "account_select"
@@ -162,6 +292,128 @@ module.exports = {
             }
 
             // =========================
+            // TEST RESULT DROPDOWN
+            // =========================
+
+            if (
+                interaction.customId.startsWith(
+                    "test_result_"
+                )
+            ) {
+
+                const testerRole =
+                    "1501510241928609863";
+
+                if (
+                    !interaction.member.roles.cache.has(
+                        testerRole
+                    )
+                ) {
+
+                    return interaction.reply({
+
+                        content:
+                            "❌ Only testers can select results.",
+
+                        ephemeral: true
+                    });
+                }
+
+                const split =
+                    interaction.customId.split("_");
+
+                const userId =
+                    split[2];
+
+                const gamemode =
+                    split[3];
+
+                const result =
+                    interaction.values[0];
+
+                const member =
+                    await interaction.guild.members.fetch(
+                        userId
+                    );
+
+                // RESULT EMBED
+                const embed =
+                    new EmbedBuilder()
+
+                        .setColor("#57F287")
+
+                        .setTitle(
+                            "🏆 Test Result"
+                        )
+
+                        .setDescription(
+`${member}
+
+Received:
+
+# ${result.toUpperCase()}`
+                        )
+
+                        .addFields(
+
+                            {
+
+                                name:
+                                    "Tester",
+
+                                value:
+                                    `${interaction.user}`,
+
+                                inline: true
+                            },
+
+                            {
+
+                                name:
+                                    "Gamemode",
+
+                                value:
+                                    gamemode,
+
+                                inline: true
+                            }
+                        )
+
+                        .setFooter({
+
+                            text:
+                                "MCTiers Results"
+                        })
+
+                        .setTimestamp();
+
+                await interaction.channel.send({
+
+                    embeds: [embed]
+                });
+
+                await interaction.message.react(
+                    "🏆"
+                );
+
+                await interaction.message.react(
+                    "🔥"
+                );
+
+                await interaction.message.react(
+                    "🎉"
+                );
+
+                return interaction.reply({
+
+                    content:
+                        "✅ Result saved.",
+
+                    ephemeral: true
+                });
+            }
+
+            // =========================
             // WAITLIST SELECT
             // =========================
 
@@ -227,10 +479,6 @@ module.exports = {
                 const cooldownRole =
                     cooldownRoles[gamemode];
 
-                // =========================
-                // CHECK REGISTERED
-                // =========================
-
                 const existingProfile =
                     await Profile.findOne({
 
@@ -249,10 +497,6 @@ module.exports = {
                     });
                 }
 
-                // =========================
-                // COOLDOWN CHECK
-                // =========================
-
                 if (
                     interaction.member.roles.cache.has(
                         cooldownRole
@@ -270,10 +514,6 @@ Wait 5 days before requesting another ${gamemode} test.`,
                     });
                 }
 
-                // =========================
-                // ALREADY HAS ROLE
-                // =========================
-
                 if (
                     interaction.member.roles.cache.has(
                         roleId
@@ -288,10 +528,6 @@ Wait 5 days before requesting another ${gamemode} test.`,
                         ephemeral: true
                     });
                 }
-
-                // =========================
-                // GIVE WAITLIST ROLE
-                // =========================
 
                 await interaction.member.roles.add(
                     roleId
@@ -355,10 +591,6 @@ You received the **${gamemode}** waitlist role.`
                     interaction.fields.getTextInputValue(
                         "skin"
                     );
-
-                // =========================
-                // SAVE PROFILE
-                // =========================
 
                 await Profile.findOneAndUpdate(
 
