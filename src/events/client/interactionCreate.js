@@ -4,11 +4,9 @@ const {
   TextInputBuilder,
   TextInputStyle,
   ActionRowBuilder,
-  StringSelectMenuBuilder,
-  EmbedBuilder
+  StringSelectMenuBuilder
 } = require("discord.js");
 
-const profiles = new Map();
 const queues = new Map();
 
 module.exports = {
@@ -44,7 +42,7 @@ module.exports = {
     }
 
     // =========================
-    // REGISTER BUTTON
+    // BUTTONS
     // =========================
 
     if (interaction.isButton()) {
@@ -137,16 +135,8 @@ module.exports = {
         const channelId =
           interaction.channel.id;
 
-        if (!queues.has(channelId)) {
-          return interaction.reply({
-            content:
-              "Queue empty.",
-            ephemeral: true
-          });
-        }
-
         const queue =
-          queues.get(channelId);
+          queues.get(channelId) || [];
 
         const index =
           queue.indexOf(
@@ -156,7 +146,7 @@ module.exports = {
         if (index === -1) {
           return interaction.reply({
             content:
-              "Not in queue.",
+              "You are not in queue.",
             ephemeral: true
           });
         }
@@ -195,15 +185,14 @@ module.exports = {
         const nextUser =
           queue.shift();
 
-        const categoryId =
-          "1502168943585132605";
-
         const channel =
           await interaction.guild.channels.create({
             name:
               `test-${nextUser}`,
             type: 0,
-            parent: categoryId,
+            parent:
+              "1502168943585132605",
+
             permissionOverwrites: [
               {
                 id:
@@ -286,12 +275,12 @@ module.exports = {
           )
         );
 
-        return interaction.showModal(
+        return await interaction.showModal(
           modal
         );
       }
 
-      // WAITLIST ROLE
+      // WAITLIST ROLES
 
       if (
         interaction.customId ===
@@ -370,14 +359,6 @@ module.exports = {
           interaction.fields.getTextInputValue(
             "minecraft_username"
           );
-
-        profiles.set(
-          interaction.user.id,
-          {
-            username,
-            type
-          }
-        );
 
         return interaction.reply({
           content:
