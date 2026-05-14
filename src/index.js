@@ -1,20 +1,14 @@
 const {
-  Client,
-  GatewayIntentBits,
-  Collection
+    Client,
+    GatewayIntentBits,
+    Collection
 } = require("discord.js");
 
-const fs = require("fs");
 const mongoose = require("mongoose");
-require("dotenv").config();
+const fs = require("fs");
 
 const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.MessageContent
-  ]
+    intents: [Object.keys(GatewayIntentBits)]
 });
 
 client.commands = new Collection();
@@ -22,30 +16,43 @@ client.commands = new Collection();
 mongoose.connect(process.env.MONGO_URI)
 .then(() => console.log("MongoDB Connected"));
 
-// COMMANDS
-const commandFiles = fs
-.readdirSync("./src/commands/setup")
-.filter(file => file.endsWith(".js"));
+const commandFiles =
+fs.readdirSync("./src/commands");
 
 for (const file of commandFiles) {
 
-  const command = require(`./commands/setup/${file}`);
+    const command =
+    require(`./commands/${file}`);
 
-  client.commands.set(command.data.name, command);
+    client.commands.set(
+        command.data.name,
+        command
+    );
 }
 
-// EVENTS
-const eventFiles = fs
-.readdirSync("./src/events/client")
-.filter(file => file.endsWith(".js"));
+const eventFiles =
+fs.readdirSync("./src/events");
 
 for (const file of eventFiles) {
 
-  const event = require(`./events/client/${file}`);
+    const event =
+    require(`./events/${file}`);
 
-  client.on(event.name, (...args) =>
-    event.execute(...args, client)
-  );
+    client.on(
+        event.name,
+        (...args) => event.execute(...args)
+    );
 }
+
+client.on("interactionCreate", async interaction => {
+
+    if (!interaction.isChatInputCommand()) return;
+
+    const command =
+    client.commands.get(interaction.commandName);
+
+    if (command)
+        await command.execute(interaction);
+});
 
 client.login(process.env.TOKEN);
