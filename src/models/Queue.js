@@ -1,28 +1,9 @@
 const mongoose = require("mongoose");
 
-const queueSchema = new mongoose.Schema({
-
-    guildId: String,
-
-    channelId: String,
-
-    messageId: String,
-
+module.exports = mongoose.model("Queue", new mongoose.Schema({
     gamemode: String,
-
-    testerId: String,
-
-    users: {
-        type: Array,
-        default: []
-    },
-
-    isOpen: {
-        type: Boolean,
-        default: true
-    }
-
-});
-
-module.exports =
-    mongoose.model("Queue", queueSchema);
+    players: Array,
+    active: String,
+    messageId: String,
+    channelId: String
+}));
