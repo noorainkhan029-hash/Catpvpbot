@@ -1,95 +1,51 @@
-require("dotenv").config();
-
-const mongoose = require("mongoose");
-
 const {
-    Client,
-    Collection,
-    GatewayIntentBits,
-    REST,
-    Routes
+  Client,
+  GatewayIntentBits,
+  Collection
 } = require("discord.js");
 
+const fs = require("fs");
+const mongoose = require("mongoose");
+require("dotenv").config();
+
 const client = new Client({
-
-    intents: [
-
-        GatewayIntentBits.Guilds,
-
-        GatewayIntentBits.GuildMessages,
-
-        GatewayIntentBits.MessageContent
-    ]
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.MessageContent
+  ]
 });
 
-client.commands =
-    new Collection();
+client.commands = new Collection();
 
-// MongoDB
-mongoose.connect(
-    process.env.MONGO_URI
-)
+mongoose.connect(process.env.MONGO_URI)
+.then(() => console.log("MongoDB Connected"));
 
-.then(() => {
+// COMMANDS
+const commandFiles = fs
+.readdirSync("./src/commands/setup")
+.filter(file => file.endsWith(".js"));
 
-    console.log(
-        "✅ MongoDB Connected"
-    );
-})
+for (const file of commandFiles) {
 
-.catch((err) => {
+  const command = require(`./commands/setup/${file}`);
 
-    console.log(err);
-});
+  client.commands.set(command.data.name, command);
+}
 
-// Handlers
-require("./handlers/commandHandler")(client);
+// EVENTS
+const eventFiles = fs
+.readdirSync("./src/events/client")
+.filter(file => file.endsWith(".js"));
 
-require("./handlers/eventHandler")(client);
+for (const file of eventFiles) {
 
-// Slash Command Register
-const commands = [];
+  const event = require(`./events/client/${file}`);
 
-client.commands.forEach(command => {
+  client.on(event.name, (...args) =>
+    event.execute(...args, client)
+  );
+}
 
-    commands.push(
-        command.data.toJSON()
-    );
-});
-
-const rest =
-    new REST({ version: "10" })
-        .setToken(process.env.TOKEN);
-
-(async () => {
-
-    try {
-
-        await rest.put(
-
-            Routes.applicationGuildCommands(
-
-                process.env.CLIENT_ID,
-
-                process.env.GUILD_ID
-            ),
-
-            {
-                body: commands
-            }
-        );
-
-        console.log(
-            "✅ Slash commands registered!"
-        );
-
-    } catch (error) {
-
-        console.error(error);
-    }
-})();
-
-// Login
-client.login(
-    process.env.TOKEN
-);
+client.login(process.env.TOKEN);
