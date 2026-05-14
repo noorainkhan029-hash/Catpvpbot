@@ -1,93 +1,30 @@
-const {
-    EmbedBuilder,
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle
-} = require("discord.js");
+const Queue = require("../models/Queue");
 
-async function updateQueueMessage(client, queueData) {
+async function updateQueueEmbed(interaction, queue) {
 
-    const channel = await client.channels.fetch(
-        queueData.channelId
-    );
+    const channel = interaction.guild.channels.cache.get(queue.channelId);
 
-    if (!channel) return;
+    const msg = await channel.messages.fetch(queue.messageId);
 
-    let message;
+    const players =
+        queue.players.length > 0
+            ? queue.players.map((p, i) => `${i + 1}. <@${p}>`).join("\n")
+            : "No players yet.";
 
-    try {
+    await msg.edit({
+        embeds: [{
+            color: 0x57F287,
+            title: `✅ ${queue.gamemode.toUpperCase()} Queue Open`,
+            description:
+`📋 Queue
+${players}
 
-        message = await channel.messages.fetch(
-            queueData.messageId
-        );
+🧑‍💻 Active Tester
+${queue.active ? `<@${queue.active}>` : "None"}
 
-    } catch {
-
-        return;
-    }
-
-    let queueList = "No users in queue.";
-
-    if (queueData.users.length > 0) {
-
-        queueList = queueData.users
-            .map((userId, index) => {
-                return `\`${index + 1}.\` <@${userId}>`;
-            })
-            .join("\n");
-    }
-
-    const embed = new EmbedBuilder()
-        .setColor("#57F287")
-        .setTitle(
-            `🎮 MCTiers ${queueData.queueType} Queue`
-        )
-        .setDescription(
-`The queue is currently open and updates in real-time.
-
-## 📋 Queue
-${queueList}
-
-## 🧑‍💻 Active Tester
-${queueData.activeTester}
-
-## 🕒 Last Refresh
-<t:${Math.floor(Date.now() / 1000)}:R>`
-        )
-        .setFooter({
-            text: "MCTiers Queue"
-        });
-
-    const row =
-        new ActionRowBuilder().addComponents(
-
-            new ButtonBuilder()
-                .setCustomId("join_queue")
-                .setLabel("Join")
-                .setStyle(ButtonStyle.Success),
-
-            new ButtonBuilder()
-                .setCustomId("leave_queue")
-                .setLabel("Leave")
-                .setStyle(ButtonStyle.Secondary),
-
-            new ButtonBuilder()
-                .setCustomId("next_queue")
-                .setLabel("Next")
-                .setStyle(ButtonStyle.Primary),
-
-            new ButtonBuilder()
-                .setCustomId("close_queue")
-                .setLabel("Close")
-                .setStyle(ButtonStyle.Danger)
-        );
-
-    await message.edit({
-        embeds: [embed],
-        components: [row]
+⏰ Updated: <t:${Math.floor(Date.now()/1000)}:R>`
+        }]
     });
 }
 
-module.exports = {
-    updateQueueMessage
-};
+module.exports = { updateQueueEmbed };
