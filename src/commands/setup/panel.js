@@ -5,7 +5,7 @@ const {
     StringSelectMenuBuilder
 } = require("discord.js");
 
-const emojis = require("../config/emojis");
+const emojis = require("../../config/emojis");
 
 module.exports = {
 
