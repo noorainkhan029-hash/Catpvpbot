@@ -31,6 +31,8 @@ module.exports = {
             // BUTTONS
             if (interaction.isButton()) {
 
+                await interaction.deferUpdate().catch(() => {});
+
                 // REGISTER BUTTON
                 if (interaction.customId === "register") {
 
@@ -52,7 +54,7 @@ module.exports = {
 
                     const row = new ActionRowBuilder().addComponents(selectMenu);
 
-                    await interaction.reply({
+                    await interaction.followUp({
                         content: "# 📝 Profile Registration — Step 1/2\n👀 Select your **account type** below to continue.",
                         components: [row],
                         ephemeral: true
@@ -63,7 +65,7 @@ module.exports = {
 
                 // QUEUE BUTTONS
                 if (interaction.customId === "join_queue") {
-                    await interaction.reply({
+                    await interaction.followUp({
                         content: "✅ You joined the queue.",
                         ephemeral: true
                     });
@@ -71,7 +73,7 @@ module.exports = {
                 }
 
                 if (interaction.customId === "leave_queue") {
-                    await interaction.reply({
+                    await interaction.followUp({
                         content: "📤 You left the queue.",
                         ephemeral: true
                     });
@@ -79,7 +81,7 @@ module.exports = {
                 }
 
                 if (interaction.customId === "next_queue") {
-                    await interaction.reply({
+                    await interaction.followUp({
                         content: "⏭️ Queue moved to the next player.",
                         ephemeral: true
                     });
@@ -87,7 +89,7 @@ module.exports = {
                 }
 
                 if (interaction.customId === "close_queue") {
-                    await interaction.reply({
+                    await interaction.followUp({
                         content: "🔒 Queue closed successfully.",
                         ephemeral: true
                     });
@@ -128,7 +130,6 @@ module.exports = {
                     return;
                 }
 
-                // WAITLIST DROPDOWN
                 if (
                     interaction.customId === "gamemode_select" ||
                     interaction.customId === "waitlist_select"
