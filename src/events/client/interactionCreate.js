@@ -87,7 +87,7 @@ module.exports = {
                     const value = interaction.values[0];
 
                     await interaction.reply({
-                        content: `✅ You selected: ${value}`,
+                        content: `✅ Successfully joined the ${value} waitlist queue.`,
                         ephemeral: true
                     });
 
