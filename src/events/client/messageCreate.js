@@ -15,92 +15,108 @@ module.exports = {
 
     if (message.content === "!panel") {
 
-      const embed = new EmbedBuilder()
+      const embed =
+        new EmbedBuilder()
+
         .setColor("#ff3c3c")
-        .setTitle("📋 MCTiers Testing Waitlist & Roles")
+
+        .setTitle(
+          "📋 MCTiers Testing Waitlist & Roles"
+        )
+
         .setDescription(
 `## Step 1: Register Your Profile
-Click the **Register / Update Profile** button to save your IGN and account type.
+Click the button below to register.
 
-## Step 2: Get a Waitlist Role
-After registering, use the dropdown to select a gamemode and receive its waitlist role.
+## Step 2: Select Waitlist Role
+Choose your gamemode below.
 
-• Username: the account you will be testing on
-• Account Type: Premium or Cracked
-
-## 👾 Skin URL (Cracked Only)
-• Mineskin.org → upload skin → Generate
-• Copy Image Address from the preview
-• Paste that URL in the register form
-
-⚠️ Failure to provide authentic information may result in a denied test.`
+⚠️ Failure to provide authentic information may result in denied testing.`
         )
+
         .setFooter({
-          text: "MCTiers Queue System"
+          text:
+            "MCTiers Queue System"
         });
 
-      const registerButton = new ActionRowBuilder()
+      // REGISTER BUTTON
+
+      const registerButton =
+        new ActionRowBuilder()
+
         .addComponents(
+
           new ButtonBuilder()
-            .setCustomId("register_profile")
-            .setLabel("Register / Update Profile")
-            .setStyle(ButtonStyle.Success)
+
+            .setCustomId(
+              "register_button"
+            )
+
+            .setLabel(
+              "Register / Update Profile"
+            )
+
+            .setStyle(
+              ButtonStyle.Success
+            )
         );
 
-      const gamemodeMenu = new ActionRowBuilder()
+      // WAITLIST DROPDOWN
+
+      const waitlistMenu =
+        new ActionRowBuilder()
+
         .addComponents(
+
           new StringSelectMenuBuilder()
-            .setCustomId("waitlist_select")
-            .setPlaceholder("Select a gamemode to get the waitlist role")
+
+            .setCustomId(
+              "waitlist_select"
+            )
+
+            .setPlaceholder(
+              "Select a gamemode"
+            )
+
             .addOptions([
               {
                 label: "Sword",
-                value: "sword",
-                emoji: "1389192870824513648"
+                value: "sword"
               },
               {
-                label: "NethPot",
-                value: "nethpot",
-                emoji: "1337343461665275905"
+                label: "Nethpot",
+                value: "nethpot"
               },
               {
                 label: "Crystal",
-                value: "crystal",
-                emoji: "1388725885829517484"
+                value: "crystal"
               },
               {
                 label: "Axe",
-                value: "axe",
-                emoji: "1337343463670153226"
+                value: "axe"
               },
               {
                 label: "SMP",
-                value: "smp",
-                emoji: "1337343467386441738"
+                value: "smp"
               },
               {
                 label: "Mace",
-                value: "mace",
-                emoji: "1360563645465231441"
+                value: "mace"
               },
               {
-                label: "UHC",
-                value: "uhc",
-                emoji: "1389196371739021312"
-              },
-              {
-                label: "Dia SMP",
-                value: "diasmp",
-                emoji: "1443551971951906899"
+                label: "Spear Mace",
+                value: "spearmace"
               }
             ])
         );
 
       await message.channel.send({
         embeds: [embed],
-        components: [registerButton, gamemodeMenu]
+        components: [
+          registerButton,
+          waitlistMenu
+        ]
       });
-
     }
   }
 };
