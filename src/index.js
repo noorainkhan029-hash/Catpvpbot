@@ -1,190 +1,102 @@
 require("dotenv").config();
 
 const fs = require("fs");
+const path = require("path");
 const mongoose = require("mongoose");
 
 const {
-    Client,
-    GatewayIntentBits,
-    Collection
+  Client,
+  GatewayIntentBits,
+  Collection,
 } = require("discord.js");
 
 const client = new Client({
-    intents: [
-        GatewayIntentBits.Guilds,
-        GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.GuildMembers,
-        GatewayIntentBits.MessageContent
-    ]
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.MessageContent,
+  ],
 });
 
 client.commands = new Collection();
-client.prefixCommands = new Collection();
 
-/* ================= MONGODB ================= */
+
+// ===== LOAD COMMANDS =====
+
+const commandsPath = path.join(__dirname, "commands");
+const commandFolders = fs.readdirSync(commandsPath);
+
+for (const folder of commandFolders) {
+
+  const folderPath = path.join(commandsPath, folder);
+
+  if (!fs.statSync(folderPath).isDirectory()) continue;
+
+  const commandFiles = fs
+    .readdirSync(folderPath)
+    .filter(file => file.endsWith(".js"));
+
+  for (const file of commandFiles) {
+
+    const filePath = path.join(folderPath, file);
+
+    const command = require(filePath);
+
+    if (command.name) {
+      client.commands.set(command.name, command);
+      console.log(`Loaded command: ${command.name}`);
+    }
+  }
+}
+
+
+// ===== EVENTS =====
+
+const eventsPath = path.join(__dirname, "events");
+
+if (fs.existsSync(eventsPath)) {
+
+  const eventFiles = fs
+    .readdirSync(eventsPath)
+    .filter(file => file.endsWith(".js"));
+
+  for (const file of eventFiles) {
+
+    const event = require(path.join(eventsPath, file));
+
+    if (event.name && event.execute) {
+
+      if (event.once) {
+        client.once(event.name, (...args) =>
+          event.execute(...args, client)
+        );
+      } else {
+        client.on(event.name, (...args) =>
+          event.execute(...args, client)
+        );
+      }
+    }
+  }
+}
+
+
+// ===== READY =====
+
+client.once("ready", async () => {
+
+  console.log(`${client.user.tag} is online!`);
+
+});
+
+
+// ===== MONGODB =====
 
 mongoose.connect(process.env.MONGO_URI)
 .then(() => console.log("MongoDB Connected"))
-.catch(console.error);
+.catch(err => console.log(err));
 
-/* ================= FILE LOADER ================= */
 
-function getAllFiles(dir) {
-
-    let results = [];
-
-    const files = fs.readdirSync(dir);
-
-    for (const file of files) {
-
-        const fullPath = `${dir}/${file}`;
-
-        const stat = fs.statSync(fullPath);
-
-        if (stat.isDirectory()) {
-
-            results =
-                results.concat(
-                    getAllFiles(fullPath)
-                );
-
-        } else if (file.endsWith(".js")) {
-
-            results.push(fullPath);
-        }
-    }
-
-    return results;
-}
-
-/* ================= COMMANDS ================= */
-
-const commandFiles =
-    getAllFiles("./src/commands");
-
-for (const file of commandFiles) {
-
-    const command = require(file);
-
-    if (command.data) {
-
-        client.commands.set(
-            command.data.name,
-            command
-        );
-    }
-
-    if (command.name) {
-
-        client.prefixCommands.set(
-            command.name,
-            command
-        );
-    }
-}
-
-/* ================= EVENTS ================= */
-
-const eventFiles =
-    getAllFiles("./src/events");
-
-for (const file of eventFiles) {
-
-    const event = require(file);
-
-    client.on(
-        event.name,
-        (...args) => event.execute(...args)
-    );
-}
-
-/* ================= SLASH COMMANDS ================= */
-
-client.on("interactionCreate", async interaction => {
-
-    if (!interaction.isChatInputCommand())
-        return;
-
-    const command =
-        client.commands.get(
-            interaction.commandName
-        );
-
-    if (!command) return;
-
-    try {
-
-        await command.execute(interaction);
-
-    } catch (err) {
-
-        console.log(err);
-
-        if (
-            interaction.replied ||
-            interaction.deferred
-        ) {
-
-            interaction.followUp({
-                content: "Error.",
-                ephemeral: true
-            });
-
-        } else {
-
-            interaction.reply({
-                content: "Error.",
-                ephemeral: true
-            });
-        }
-    }
-});
-
-/* ================= PREFIX COMMANDS ================= */
-
-client.on("messageCreate", async message => {
-
-    if (message.author.bot) return;
-
-    const prefix = "!";
-
-    if (!message.content.startsWith(prefix))
-        return;
-
-    const args =
-        message.content
-            .slice(prefix.length)
-            .trim()
-            .split(/ +/);
-
-    const cmd =
-        args.shift()
-            .toLowerCase();
-
-    const command =
-        client.prefixCommands.get(cmd);
-
-    if (!command) return;
-
-    try {
-
-        await command.execute(message, args);
-
-    } catch (err) {
-
-        console.log(err);
-    }
-});
-
-/* ================= READY ================= */
-
-client.once("ready", () => {
-
-    console.log(
-        `${client.user.tag} is online!`
-    );
-});
-
-/* ================= LOGIN ================= */
+// ===== LOGIN =====
 
 client.login(process.env.TOKEN);
