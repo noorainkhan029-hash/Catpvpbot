@@ -10,7 +10,7 @@ const {
 } = require("discord.js");
 
 const Profile = require("../../models/Profile");
-const roles = require("../../config/queueRoles");
+const roles = require("../../config/queueRoles.js");
 
 const queues = new Map();
 
