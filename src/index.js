@@ -6,7 +6,9 @@ const path = require("path");
 const {
   Client,
   GatewayIntentBits,
-  Collection
+  Collection,
+  REST,
+  Routes
 } = require("discord.js");
 
 const mongoose = require("mongoose");
@@ -21,6 +23,7 @@ const client = new Client({
 });
 
 client.commands = new Collection();
+client.slashCommands = new Collection();
 
 function loadCommands(dir) {
   const files = fs.readdirSync(dir);
@@ -37,6 +40,12 @@ function loadCommands(dir) {
       if (command.name) {
         client.commands.set(command.name, command);
         console.log(`Loaded command: ${command.name}`);
+      }
+
+      if (command.data) {
+        client.commands.set(command.data.name, command);
+        client.slashCommands.set(command.data.name, command.data.toJSON());
+        console.log(`Loaded slash command: ${command.data.name}`);
       }
     }
   }
@@ -60,8 +69,23 @@ if (fs.existsSync(eventsPath)) {
   }
 }
 
-client.once("ready", () => {
+client.once("ready", async () => {
   console.log(`${client.user.tag} is online!`);
+
+  try {
+    const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
+
+    await rest.put(
+      Routes.applicationCommands(client.user.id),
+      {
+        body: [...client.slashCommands.values()]
+      }
+    );
+
+    console.log("Slash commands registered.");
+  } catch (err) {
+    console.log("Slash command registration failed:", err);
+  }
 });
 
 client.on("messageCreate", async (message) => {
