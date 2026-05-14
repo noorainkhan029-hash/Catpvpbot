@@ -1,189 +1,277 @@
 const {
+  Events,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
   ActionRowBuilder,
-  EmbedBuilder,
+  StringSelectMenuBuilder,
   ChannelType,
-  PermissionsBitField
+  PermissionFlagsBits
 } = require("discord.js");
 
+const Profile = require("../../models/Profile");
+const roles = require("../../config/queueRoles");
+
+const queues = new Map();
+
 module.exports = {
-  name: "interactionCreate",
 
-  async execute(interaction, client) {
+  name: Events.InteractionCreate,
 
-    // =========================
-    // REGISTER BUTTON
-    // =========================
+  async execute(interaction) {
 
-    if (
-      interaction.isButton() &&
-      interaction.customId === "register_button"
-    ) {
+    try {
 
-      const select =
-        new ActionRowBuilder()
-          .addComponents(
-            new StringSelectMenuBuilder()
-              .setCustomId("account_select")
-              .setPlaceholder("Select account type")
-              .addOptions([
-                {
-                  label: "Premium",
-                  value: "premium"
-                },
-                {
-                  label: "Cracked",
-                  value: "cracked"
-                }
-              ])
+      // COMMANDS
+
+      if (interaction.isChatInputCommand()) {
+
+        const command =
+          interaction.client.commands.get(
+            interaction.commandName
           );
 
-      return interaction.reply({
-        content: "Select account type.",
-        components: [select],
-        ephemeral: true
-      });
-    }
+        if (!command) return;
 
-    // =========================
-    // DROPDOWNS
-    // =========================
+        return command.execute(interaction);
+      }
 
-    if (interaction.isStringSelectMenu()) {
-
-      // ACCOUNT SELECT
+      // REGISTER BUTTON
 
       if (
-        interaction.customId === "account_select"
+        interaction.isButton() &&
+        interaction.customId ===
+        "register_button"
       ) {
 
-        const type =
-          interaction.values[0];
+        const menu =
+          new StringSelectMenuBuilder()
 
-        const modal =
-          new ModalBuilder()
-            .setCustomId(
-              `register_modal_${type}`
-            )
-            .setTitle("Register");
+          .setCustomId(
+            "account_select"
+          )
 
-        const username =
-          new TextInputBuilder()
-            .setCustomId("minecraft_username")
-            .setLabel("Minecraft Username")
-            .setStyle(
-              TextInputStyle.Short
-            )
-            .setRequired(true);
+          .setPlaceholder(
+            "Select account type"
+          )
+
+          .addOptions([
+            {
+              label: "Premium",
+              value: "premium"
+            },
+            {
+              label: "Cracked",
+              value: "cracked"
+            }
+          ]);
 
         const row =
           new ActionRowBuilder()
-            .addComponents(username);
+          .addComponents(menu);
 
-        modal.addComponents(row);
-
-        return interaction.showModal(modal);
+        return interaction.reply({
+          content:
+            "Select account type.",
+          components: [row],
+          ephemeral: true
+        });
       }
 
-      // GAMEMODE SELECT
+      // SELECT MENUS
 
       if (
-        interaction.customId === "gamemode_select"
+        interaction.isStringSelectMenu()
       ) {
 
-        try {
+        // ACCOUNT SELECT
 
-          const value =
+        if (
+          interaction.customId ===
+          "account_select"
+        ) {
+
+          const type =
             interaction.values[0];
 
-          const roles = {
+          const modal =
+            new ModalBuilder()
 
-            crystal:
-            "1501872130953052331",
+            .setCustomId(
+              `register_modal_${type}`
+            )
 
-            nethpot:
-            "1501876278536573108",
+            .setTitle(
+              "Register Profile"
+            );
 
-            smp:
-            "1501876369477472439",
+          const username =
+            new TextInputBuilder()
 
-            sword:
-            "1501876660272631889",
+            .setCustomId(
+              "minecraft_username"
+            )
 
-            axe:
-            "1501876832440422564",
+            .setLabel(
+              "Minecraft Username"
+            )
 
-            mace:
-            "1501876948975095852",
+            .setStyle(
+              TextInputStyle.Short
+            )
 
-            spearmace:
-            "1501877128155631646"
-          };
+            .setRequired(true);
 
-          const roleId =
-            roles[value];
+          const row =
+            new ActionRowBuilder()
+            .addComponents(username);
 
-          const role =
-            interaction.guild.roles.cache.get(roleId);
+          modal.addComponents(row);
 
-          if (!role) {
+          return interaction.showModal(
+            modal
+          );
+        }
 
-            return interaction.reply({
-              content:
-              "❌ Role not found.",
-              ephemeral: true
-            });
-          }
+        // WAITLIST SELECT
 
-          await interaction.member.roles.add(role);
+        if (
+          interaction.customId ===
+          "waitlist_select"
+        ) {
 
-          return interaction.reply({
-            content:
-`✅ Waitlist granted for ${value}`,
+          await interaction.deferReply({
             ephemeral: true
           });
 
-        } catch (err) {
+          const gamemode =
+            interaction.values[0];
 
-          console.log(err);
+          const roleId =
+            roles[gamemode];
+
+          if (!roleId) {
+
+            return interaction.editReply({
+              content:
+                "❌ Invalid gamemode."
+            });
+          }
+
+          await interaction.member.roles.add(
+            roleId
+          );
+
+          return interaction.editReply({
+            content:
+`✅ Waitlist granted for ${gamemode}`
+          });
+        }
+
+        // TIER RESULT SELECT
+
+        if (
+          interaction.customId.startsWith(
+            "tier_select_"
+          )
+        ) {
+
+          await interaction.deferReply({
+            ephemeral: true
+          });
+
+          const userId =
+            interaction.customId.replace(
+              "tier_select_",
+              ""
+            );
+
+          const result =
+            interaction.values[0];
+
+          const member =
+            await interaction.guild.members.fetch(
+              userId
+            );
+
+          let role =
+            interaction.guild.roles.cache.find(
+              r => r.name === result
+            );
+
+          if (!role) {
+
+            role =
+              await interaction.guild.roles.create({
+                name: result
+              });
+          }
+
+          await member.roles.add(role);
+
+          return interaction.editReply({
+            content:
+`✅ ${member.user.username} received ${result}`
+          });
+        }
+      }
+
+      // MODAL SUBMIT
+
+      if (
+        interaction.isModalSubmit()
+      ) {
+
+        if (
+          interaction.customId.startsWith(
+            "register_modal_"
+          )
+        ) {
+
+          const accountType =
+            interaction.customId.replace(
+              "register_modal_",
+              ""
+            );
+
+          const username =
+            interaction.fields.getTextInputValue(
+              "minecraft_username"
+            );
+
+          await Profile.findOneAndUpdate(
+            {
+              userId:
+                interaction.user.id
+            },
+            {
+              userId:
+                interaction.user.id,
+              username,
+              accountType
+            },
+            {
+              upsert: true
+            }
+          );
 
           return interaction.reply({
             content:
-            "❌ Failed to give role.",
+`✅ Registered as ${username}`,
             ephemeral: true
           });
         }
       }
-    }
 
-    // =========================
-    // MODAL SUBMIT
-    // =========================
+    } catch (err) {
 
-    if (interaction.isModalSubmit()) {
+      console.log(err);
 
-      if (
-        interaction.customId.startsWith(
-          "register_modal_"
-        )
-      ) {
-
-        const type =
-          interaction.customId.replace(
-            "register_modal_",
-            ""
-          );
-
-        const username =
-          interaction.fields.getTextInputValue(
-            "minecraft_username"
-          );
+      if (!interaction.replied) {
 
         return interaction.reply({
           content:
-`✅ Registered as ${username} (${type})`,
+            "❌ Interaction failed.",
           ephemeral: true
         });
       }
