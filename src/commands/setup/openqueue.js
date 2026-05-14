@@ -1,96 +1,80 @@
 const {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle
+    SlashCommandBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle
 } = require("discord.js");
 
+const Queue = require("../models/Queue");
+
 module.exports = {
+    data: new SlashCommandBuilder()
+        .setName("openqueue")
+        .setDescription("Open Queue")
+        .addStringOption(o =>
+            o.setName("gamemode")
+                .setDescription("Gamemode")
+                .setRequired(true)
+                .addChoices(
+                    { name: "NethPot", value: "nethpot" },
+                    { name: "Crystal", value: "crystal" },
+                    { name: "Sword", value: "sword" },
+                    { name: "Axe", value: "axe" },
+                    { name: "Mace", value: "mace" },
+                    { name: "SMP", value: "smp" }
+                )
+        ),
 
-  data: new SlashCommandBuilder()
+    async execute(interaction) {
 
-    .setName("openqueue")
+        const gamemode = interaction.options.getString("gamemode");
 
-    .setDescription("Open Queue")
+        const row = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId("join")
+                .setLabel("Join")
+                .setStyle(ButtonStyle.Success),
 
-    .addStringOption(option =>
+            new ButtonBuilder()
+                .setCustomId("leave")
+                .setLabel("Leave")
+                .setStyle(ButtonStyle.Danger),
 
-      option
+            new ButtonBuilder()
+                .setCustomId("next")
+                .setLabel("Next")
+                .setStyle(ButtonStyle.Primary),
 
-        .setName("gamemode")
+            new ButtonBuilder()
+                .setCustomId("close")
+                .setLabel("Close")
+                .setStyle(ButtonStyle.Secondary)
+        );
 
-        .setDescription("Gamemode")
-
-        .setRequired(true)
-
-        .addChoices(
-          { name: "Sword", value: "sword" },
-          { name: "Nethpot", value: "nethpot" },
-          { name: "Crystal", value: "crystal" },
-          { name: "Axe", value: "axe" },
-          { name: "SMP", value: "smp" },
-          { name: "Mace", value: "mace" }
-        )
-    ),
-
-  async execute(interaction) {
-
-    const gamemode =
-      interaction.options.getString(
-        "gamemode"
-      );
-
-    const embed =
-      new EmbedBuilder()
-
-      .setColor("Green")
-
-      .setTitle(
-        `✅ ${gamemode.toUpperCase()} Queue Open`
-      )
-
-      .setDescription(
+        const msg = await interaction.reply({
+            content: "@here",
+            embeds: [{
+                color: 0x57F287,
+                title: `✅ ${gamemode.toUpperCase()} Queue Open`,
+                description:
 `📋 Queue
 No players yet.
 
 🧑‍💻 Active Tester
-${interaction.user}`
-      );
+<@${interaction.user.id}>
 
-    const row =
-      new ActionRowBuilder()
+⏰ Updated: <t:${Math.floor(Date.now()/1000)}:R>`
+            }],
+            components: [row],
+            fetchReply: true
+        });
 
-      .addComponents(
-
-        new ButtonBuilder()
-
-          .setCustomId("join_queue")
-
-          .setLabel("Join")
-
-          .setStyle(ButtonStyle.Success),
-
-        new ButtonBuilder()
-
-          .setCustomId("leave_queue")
-
-          .setLabel("Leave")
-
-          .setStyle(ButtonStyle.Danger),
-
-        new ButtonBuilder()
-
-          .setCustomId("next_queue")
-
-          .setLabel("Next")
-
-          .setStyle(ButtonStyle.Primary)
-      );
-
-    await interaction.reply({
-      embeds: [embed],
-      components: [row]
-    });
-  }
+        await Queue.create({
+            gamemode,
+            players: [],
+            active: interaction.user.id,
+            messageId: msg.id,
+            channelId: interaction.channel.id
+        });
+    }
 };
