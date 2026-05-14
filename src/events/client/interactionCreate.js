@@ -9,8 +9,24 @@ const {
 module.exports = {
     name: "interactionCreate",
 
-    async execute(interaction) {
+    async execute(interaction, client) {
         try {
+
+            // SLASH COMMANDS
+            if (interaction.isChatInputCommand()) {
+
+                const command = client.commands.get(interaction.commandName);
+
+                if (!command) {
+                    return interaction.reply({
+                        content: "❌ This slash command is not registered correctly.",
+                        ephemeral: true
+                    });
+                }
+
+                await command.execute(interaction, client);
+                return;
+            }
 
             // BUTTONS
             if (interaction.isButton()) {
