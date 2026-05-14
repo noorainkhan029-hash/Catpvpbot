@@ -44,6 +44,22 @@ function loadCommands(dir) {
 
 loadCommands(path.join(__dirname, "commands"));
 
+// LOAD EVENTS
+const eventsPath = path.join(__dirname, "events", "client");
+
+if (fs.existsSync(eventsPath)) {
+  const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith(".js"));
+
+  for (const file of eventFiles) {
+    const event = require(path.join(eventsPath, file));
+
+    if (event.name && typeof event.execute === "function") {
+      client.on(event.name, (...args) => event.execute(...args, client));
+      console.log(`Loaded event: ${event.name}`);
+    }
+  }
+}
+
 client.once("ready", () => {
   console.log(`${client.user.tag} is online!`);
 });
