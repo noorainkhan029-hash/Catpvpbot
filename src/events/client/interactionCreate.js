@@ -31,6 +31,7 @@ module.exports = {
             // BUTTONS
             if (interaction.isButton()) {
 
+                // REGISTER BUTTON
                 if (interaction.customId === "register") {
 
                     const selectMenu = new StringSelectMenuBuilder()
@@ -57,6 +58,39 @@ module.exports = {
                         ephemeral: true
                     });
 
+                    return;
+                }
+
+                // QUEUE BUTTONS
+                if (interaction.customId === "join_queue") {
+                    await interaction.reply({
+                        content: "✅ You joined the queue.",
+                        ephemeral: true
+                    });
+                    return;
+                }
+
+                if (interaction.customId === "leave_queue") {
+                    await interaction.reply({
+                        content: "📤 You left the queue.",
+                        ephemeral: true
+                    });
+                    return;
+                }
+
+                if (interaction.customId === "next_queue") {
+                    await interaction.reply({
+                        content: "⏭️ Queue moved to the next player.",
+                        ephemeral: true
+                    });
+                    return;
+                }
+
+                if (interaction.customId === "close_queue") {
+                    await interaction.reply({
+                        content: "🔒 Queue closed successfully.",
+                        ephemeral: true
+                    });
                     return;
                 }
             }
