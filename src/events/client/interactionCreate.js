@@ -2,7 +2,8 @@ const {
     ModalBuilder,
     TextInputBuilder,
     TextInputStyle,
-    ActionRowBuilder
+    ActionRowBuilder,
+    StringSelectMenuBuilder
 } = require("discord.js");
 
 module.exports = {
@@ -11,13 +12,49 @@ module.exports = {
     async execute(interaction) {
         try {
 
-            // BUTTON
+            // BUTTONS
             if (interaction.isButton()) {
 
                 if (interaction.customId === "register") {
 
+                    const selectMenu = new StringSelectMenuBuilder()
+                        .setCustomId("account_type_select")
+                        .setPlaceholder("🔎 Select your account type")
+                        .addOptions([
+                            {
+                                label: "Premium",
+                                description: "Register with premium account",
+                                value: "Premium"
+                            },
+                            {
+                                label: "Cracked",
+                                description: "Register with cracked account",
+                                value: "Cracked"
+                            }
+                        ]);
+
+                    const row = new ActionRowBuilder().addComponents(selectMenu);
+
+                    await interaction.reply({
+                        content: "# 📝 Profile Registration — Step 1/2\n👀 Select your **account type** below to continue.",
+                        components: [row],
+                        ephemeral: true
+                    });
+
+                    return;
+                }
+            }
+
+            // SELECT MENUS
+            if (interaction.isStringSelectMenu()) {
+
+                // ACCOUNT TYPE SELECT
+                if (interaction.customId === "account_type_select") {
+
+                    const accountType = interaction.values[0];
+
                     const modal = new ModalBuilder()
-                        .setCustomId("register_modal")
+                        .setCustomId(`register_modal_${accountType}`)
                         .setTitle("Register Profile");
 
                     const username = new TextInputBuilder()
@@ -26,45 +63,31 @@ module.exports = {
                         .setStyle(TextInputStyle.Short)
                         .setRequired(true);
 
-                    const accountType = new TextInputBuilder()
-                        .setCustomId("account_type")
-                        .setLabel("Premium or Cracked")
-                        .setStyle(TextInputStyle.Short)
-                        .setRequired(true);
-
                     const skinUrl = new TextInputBuilder()
                         .setCustomId("skin_url")
-                        .setLabel("Skin URL")
+                        .setLabel("Skin URL (optional)")
                         .setStyle(TextInputStyle.Short)
                         .setRequired(false);
 
                     modal.addComponents(
                         new ActionRowBuilder().addComponents(username),
-                        new ActionRowBuilder().addComponents(accountType),
                         new ActionRowBuilder().addComponents(skinUrl)
                     );
 
                     await interaction.showModal(modal);
                     return;
                 }
-            }
 
-            // MODAL SUBMIT
-            if (interaction.isModalSubmit()) {
+                // WAITLIST DROPDOWN
+                if (
+                    interaction.customId === "gamemode_select" ||
+                    interaction.customId === "waitlist_select"
+                ) {
 
-                if (interaction.customId === "register_modal") {
-
-                    const username = interaction.fields.getTextInputValue("username");
-                    const accountType = interaction.fields.getTextInputValue("account_type");
-                    const skinUrl = interaction.fields.getTextInputValue("skin_url") || "None";
+                    const value = interaction.values[0];
 
                     await interaction.reply({
-                        content:
-`✅ Profile Registered
-
-👤 Username: ${username}
-📦 Account Type: ${accountType}
-🎨 Skin URL: ${skinUrl}`,
+                        content: `✅ You selected: ${value}`,
                         ephemeral: true
                     });
 
@@ -72,15 +95,19 @@ module.exports = {
                 }
             }
 
-            // DROPDOWN
-            if (interaction.isStringSelectMenu()) {
+            // MODAL SUBMIT
+            if (interaction.isModalSubmit()) {
 
-                if (interaction.customId === "gamemode_select") {
+                if (interaction.customId.startsWith("register_modal_")) {
 
-                    const value = interaction.values[0];
+                    const accountType = interaction.customId.replace("register_modal_", "");
+
+                    const username = interaction.fields.getTextInputValue("username");
+                    const skinUrl = interaction.fields.getTextInputValue("skin_url") || "None";
 
                     await interaction.reply({
-                        content: `✅ You selected: ${value}`,
+                        content:
+`✅ Profile Registered\n\n👤 Username: ${username}\n📦 Account Type: ${accountType}\n🎨 Skin URL: ${skinUrl}`,
                         ephemeral: true
                     });
 
