@@ -18,29 +18,53 @@ const client = new Client({
     ]
 });
 
-/* ================= COLLECTIONS ================= */
-
 client.commands = new Collection();
 client.prefixCommands = new Collection();
 
 /* ================= MONGODB ================= */
 
 mongoose.connect(process.env.MONGO_URI)
-.then(() => {
-    console.log("MongoDB Connected");
-})
-.catch(err => console.log(err));
+.then(() => console.log("MongoDB Connected"))
+.catch(console.error);
 
-/* ================= SLASH COMMANDS ================= */
+/* ================= FILE LOADER ================= */
+
+function getAllFiles(dir) {
+
+    let results = [];
+
+    const files = fs.readdirSync(dir);
+
+    for (const file of files) {
+
+        const fullPath = `${dir}/${file}`;
+
+        const stat = fs.statSync(fullPath);
+
+        if (stat.isDirectory()) {
+
+            results =
+                results.concat(
+                    getAllFiles(fullPath)
+                );
+
+        } else if (file.endsWith(".js")) {
+
+            results.push(fullPath);
+        }
+    }
+
+    return results;
+}
+
+/* ================= COMMANDS ================= */
 
 const commandFiles =
-    fs.readdirSync("./src/commands")
-    .filter(file => file.endsWith(".js"));
+    getAllFiles("./src/commands");
 
 for (const file of commandFiles) {
 
-    const command =
-        require(`./commands/${file}`);
+    const command = require(file);
 
     if (command.data) {
 
@@ -62,22 +86,19 @@ for (const file of commandFiles) {
 /* ================= EVENTS ================= */
 
 const eventFiles =
-    fs.readdirSync("./src/events")
-    .filter(file => file.endsWith(".js"));
+    getAllFiles("./src/events");
 
 for (const file of eventFiles) {
 
-    const event =
-        require(`./events/${file}`);
+    const event = require(file);
 
     client.on(
         event.name,
-        (...args) =>
-            event.execute(...args)
+        (...args) => event.execute(...args)
     );
 }
 
-/* ================= SLASH COMMAND HANDLER ================= */
+/* ================= SLASH COMMANDS ================= */
 
 client.on("interactionCreate", async interaction => {
 
@@ -99,18 +120,20 @@ client.on("interactionCreate", async interaction => {
 
         console.log(err);
 
-        if (interaction.replied ||
-            interaction.deferred) {
+        if (
+            interaction.replied ||
+            interaction.deferred
+        ) {
 
             interaction.followUp({
-                content: "Command error.",
+                content: "Error.",
                 ephemeral: true
             });
 
         } else {
 
             interaction.reply({
-                content: "Command error.",
+                content: "Error.",
                 ephemeral: true
             });
         }
@@ -135,7 +158,8 @@ client.on("messageCreate", async message => {
             .split(/ +/);
 
     const cmd =
-        args.shift().toLowerCase();
+        args.shift()
+            .toLowerCase();
 
     const command =
         client.prefixCommands.get(cmd);
