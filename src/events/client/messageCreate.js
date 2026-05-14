@@ -7,6 +7,7 @@ const {
 } = require("discord.js");
 
 module.exports = {
+
   name: "messageCreate",
 
   async execute(message) {
@@ -25,23 +26,14 @@ module.exports = {
         )
 
         .setDescription(
-`## Step 1: Register Your Profile
-Click the button below to register.
+`## Step 1: Register Profile
+Click the register button.
 
 ## Step 2: Select Waitlist Role
-Choose your gamemode below.
+Choose your gamemode below.`
+        );
 
-⚠️ Failure to provide authentic information may result in denied testing.`
-        )
-
-        .setFooter({
-          text:
-            "MCTiers Queue System"
-        });
-
-      // REGISTER BUTTON
-
-      const registerButton =
+      const buttonRow =
         new ActionRowBuilder()
 
         .addComponents(
@@ -56,14 +48,10 @@ Choose your gamemode below.
               "Register / Update Profile"
             )
 
-            .setStyle(
-              ButtonStyle.Success
-            )
+            .setStyle(ButtonStyle.Success)
         );
 
-      // WAITLIST DROPDOWN
-
-      const waitlistMenu =
+      const dropdownRow =
         new ActionRowBuilder()
 
         .addComponents(
@@ -75,7 +63,7 @@ Choose your gamemode below.
             )
 
             .setPlaceholder(
-              "Select a gamemode"
+              "Select Gamemode"
             )
 
             .addOptions([
@@ -102,10 +90,6 @@ Choose your gamemode below.
               {
                 label: "Mace",
                 value: "mace"
-              },
-              {
-                label: "Spear Mace",
-                value: "spearmace"
               }
             ])
         );
@@ -113,8 +97,8 @@ Choose your gamemode below.
       await message.channel.send({
         embeds: [embed],
         components: [
-          registerButton,
-          waitlistMenu
+          buttonRow,
+          dropdownRow
         ]
       });
     }
