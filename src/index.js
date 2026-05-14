@@ -18,16 +18,20 @@ const client = new Client({
     ]
 });
 
+/* ================= COLLECTIONS ================= */
+
 client.commands = new Collection();
+client.prefixCommands = new Collection();
 
-mongoose
-    .connect(process.env.MONGO_URI)
-    .then(() => {
-        console.log("MongoDB Connected");
-    })
-    .catch(err => console.log(err));
+/* ================= MONGODB ================= */
 
-/* ================= COMMANDS ================= */
+mongoose.connect(process.env.MONGO_URI)
+.then(() => {
+    console.log("MongoDB Connected");
+})
+.catch(err => console.log(err));
+
+/* ================= SLASH COMMANDS ================= */
 
 const commandFiles =
     fs.readdirSync("./src/commands")
@@ -38,10 +42,21 @@ for (const file of commandFiles) {
     const command =
         require(`./commands/${file}`);
 
-    client.commands.set(
-        command.data.name,
-        command
-    );
+    if (command.data) {
+
+        client.commands.set(
+            command.data.name,
+            command
+        );
+    }
+
+    if (command.name) {
+
+        client.prefixCommands.set(
+            command.name,
+            command
+        );
+    }
 }
 
 /* ================= EVENTS ================= */
@@ -55,22 +70,11 @@ for (const file of eventFiles) {
     const event =
         require(`./events/${file}`);
 
-    if (event.once) {
-
-        client.once(
-            event.name,
-            (...args) =>
-                event.execute(...args)
-        );
-
-    } else {
-
-        client.on(
-            event.name,
-            (...args) =>
-                event.execute(...args)
-        );
-    }
+    client.on(
+        event.name,
+        (...args) =>
+            event.execute(...args)
+    );
 }
 
 /* ================= SLASH COMMAND HANDLER ================= */
@@ -99,19 +103,52 @@ client.on("interactionCreate", async interaction => {
             interaction.deferred) {
 
             interaction.followUp({
-                content:
-                    "Command error.",
+                content: "Command error.",
                 ephemeral: true
             });
 
         } else {
 
             interaction.reply({
-                content:
-                    "Command error.",
+                content: "Command error.",
                 ephemeral: true
             });
         }
+    }
+});
+
+/* ================= PREFIX COMMANDS ================= */
+
+client.on("messageCreate", async message => {
+
+    if (message.author.bot) return;
+
+    const prefix = "!";
+
+    if (!message.content.startsWith(prefix))
+        return;
+
+    const args =
+        message.content
+            .slice(prefix.length)
+            .trim()
+            .split(/ +/);
+
+    const cmd =
+        args.shift().toLowerCase();
+
+    const command =
+        client.prefixCommands.get(cmd);
+
+    if (!command) return;
+
+    try {
+
+        await command.execute(message, args);
+
+    } catch (err) {
+
+        console.log(err);
     }
 });
 
