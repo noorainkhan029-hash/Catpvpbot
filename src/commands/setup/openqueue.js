@@ -1,50 +1,80 @@
+const {
+    SlashCommandBuilder,
+    ChannelType,
+    PermissionFlagsBits
+} = require("discord.js");
+
 const activeQueues = new Map();
 
-async function openQueue(interaction, gamemode) {
-    try {
-        // Check existing queue
-        const existingQueue = activeQueues.get(gamemode);
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName("openqueue")
+        .setDescription("Open a queue")
+        .addStringOption(option =>
+            option
+                .setName("gamemode")
+                .setDescription("Gamemode name")
+                .setRequired(true)
+        ),
 
-        if (existingQueue) {
-            // Check if channel still exists
+    async execute(interaction) {
+
+        const gamemode = interaction.options
+            .getString("gamemode")
+            .toLowerCase();
+
+        // Fix stale queues
+        const existing = activeQueues.get(gamemode);
+
+        if (existing) {
+
             const existingChannel =
-                interaction.guild.channels.cache.get(existingQueue.channelId);
+                interaction.guild.channels.cache.get(existing);
 
-            // If channel deleted -> clear stale queue
-            if (!existingChannel) {
-                activeQueues.delete(gamemode);
-            } else {
+            if (existingChannel) {
                 return interaction.reply({
                     content: "❌ Queue already open.",
                     ephemeral: true
                 });
             }
+
+            activeQueues.delete(gamemode);
         }
 
         // Create queue channel
         const channel = await interaction.guild.channels.create({
-            name: `queue-${gamemode}`,
-            type: 0,
-            parent: "1502168943585132605"
+            name: `waitlist-${gamemode}`,
+            type: ChannelType.GuildText,
+            permissionOverwrites: [
+                {
+                    id: interaction.guild.roles.everyone,
+                    deny: [PermissionFlagsBits.ViewChannel]
+                },
+                {
+                    id: interaction.user.id,
+                    allow: [
+                        PermissionFlagsBits.ViewChannel,
+                        PermissionFlagsBits.SendMessages
+                    ]
+                }
+            ]
         });
 
         // Save queue
-        activeQueues.set(gamemode, {
-            channelId: channel.id,
-            openedAt: Date.now()
-        });
+        activeQueues.set(gamemode, channel.id);
 
-        return interaction.reply({
-            content: `✅ ${gamemode} queue opened.`,
-            ephemeral: true
-        });
+        // Auto role give
+        const role = interaction.guild.roles.cache.find(
+            r => r.name.toLowerCase() === `waitlist-${gamemode}`
+        );
 
-    } catch (err) {
-        console.error(err);
+        if (role) {
+            await interaction.member.roles.add(role);
+        }
 
-        return interaction.reply({
-            content: "❌ Failed to open queue.",
+        await interaction.reply({
+            content: `✅ Queue opened: ${channel}`,
             ephemeral: true
         });
     }
-}
+};
