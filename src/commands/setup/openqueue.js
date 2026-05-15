@@ -1,90 +1,50 @@
-const {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-} = require("discord.js");
+const activeQueues = new Map();
 
-const Queue = require("../../models/Queue.js");
-const User = require("../../models/User.js");
+async function openQueue(interaction, gamemode) {
+    try {
+        // Check existing queue
+        const existingQueue = activeQueues.get(gamemode);
 
-module.exports = {
-  data: new SlashCommandBuilder()
-    .setName("openqueue")
-    .setDescription("Open a queue")
-    .addStringOption(option =>
-      option
-        .setName("gamemode")
-        .setDescription("Select gamemode")
-        .setRequired(true)
-        .addChoices(
-          { name: "⚔️ Sword", value: "sword" },
-          { name: "🪓 Axe", value: "axe" },
-          { name: "🏹 SMP", value: "smp" },
-          { name: "💎 Crystal", value: "crystal" },
-          { name: "🔱 Nethpot", value: "nethpot" },
-          { name: "🛡️ Mace", value: "mace" }
-        )
-    ),
+        if (existingQueue) {
+            // Check if channel still exists
+            const existingChannel =
+                interaction.guild.channels.cache.get(existingQueue.channelId);
 
-  async execute(interaction) {
+            // If channel deleted -> clear stale queue
+            if (!existingChannel) {
+                activeQueues.delete(gamemode);
+            } else {
+                return interaction.reply({
+                    content: "❌ Queue already open.",
+                    ephemeral: true
+                });
+            }
+        }
 
-    const gamemode = interaction.options.getString("gamemode");
+        // Create queue channel
+        const channel = await interaction.guild.channels.create({
+            name: `queue-${gamemode}`,
+            type: 0,
+            parent: "1502168943585132605"
+        });
 
-    const existingQueue = await Queue.findOne({ gamemode });
+        // Save queue
+        activeQueues.set(gamemode, {
+            channelId: channel.id,
+            openedAt: Date.now()
+        });
 
-    if (existingQueue) {
-      return interaction.reply({
-        content: "❌ Queue already open.",
-        ephemeral: true,
-      });
+        return interaction.reply({
+            content: `✅ ${gamemode} queue opened.`,
+            ephemeral: true
+        });
+
+    } catch (err) {
+        console.error(err);
+
+        return interaction.reply({
+            content: "❌ Failed to open queue.",
+            ephemeral: true
+        });
     }
-
-    await Queue.create({
-      gamemode,
-      players: [],
-      activeTester: interaction.user.id,
-      openedAt: Date.now(),
-    });
-
-    const embed = new EmbedBuilder()
-      .setColor("#57F287")
-      .setTitle(`✅ ${gamemode.toUpperCase()} Queue Open`)
-      .setDescription(
-        `📋 Queue\nNo players yet.\n\n🧑‍💻 Active Tester\n<@${interaction.user.id}>`
-      )
-      .setFooter({
-        text: "Queue System",
-      })
-      .setTimestamp();
-
-    const buttons = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`join_${gamemode}`)
-        .setLabel("Join")
-        .setStyle(ButtonStyle.Success),
-
-      new ButtonBuilder()
-        .setCustomId(`leave_${gamemode}`)
-        .setLabel("Leave")
-        .setStyle(ButtonStyle.Danger),
-
-      new ButtonBuilder()
-        .setCustomId(`next_${gamemode}`)
-        .setLabel("Next")
-        .setStyle(ButtonStyle.Primary),
-
-      new ButtonBuilder()
-        .setCustomId(`close_${gamemode}`)
-        .setLabel("Close")
-        .setStyle(ButtonStyle.Secondary)
-    );
-
-    await interaction.reply({
-      content: "@here",
-      embeds: [embed],
-      components: [buttons],
-    });
-  },
-};
+}
