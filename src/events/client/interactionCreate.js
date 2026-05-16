@@ -49,30 +49,53 @@ module.exports = {
 
         const [action, mode] = interaction.customId.split('_');
 
+        // Ignore non-queue buttons
+        if (!['join', 'leave', 'next', 'close'].includes(action)) {
+            return;
+        }
+
+        const config = queueConfigs[mode];
+
+        if (!config) {
+            return interaction.reply({
+                content: '❌ Invalid queue mode.',
+                ephemeral: true
+            });
+        }
+
+        // Only allow queue buttons inside actual queue channels
+        if (interaction.channel.id !== config.channelId) {
+            return interaction.reply({
+                content: '❌ This queue button only works inside the active queue channel.',
+                ephemeral: true
+            });
+        }
+
         let queueData = activeQueues.get(mode);
 
+        // Auto rebuild queue after restart
         if (!queueData) {
-            const queueChannel = interaction.guild.channels.cache.find(
-                c => c.name.toLowerCase() === `waitlist-${mode}`
+
+            const messages = await interaction.channel.messages.fetch({ limit: 20 }).catch(() => null);
+
+            const queueMessage = messages?.find(
+                m =>
+                    m.author.id === interaction.client.user.id &&
+                    m.components?.length
             );
 
-            if (queueChannel) {
-                const messages = await queueChannel.messages.fetch({ limit: 10 }).catch(() => null);
+            if (queueMessage) {
 
-                const queueMessage = messages?.find(
-                    m => m.author.id === interaction.client.user.id
-                );
+                queueData = {
+                    channelId: interaction.channel.id,
+                    messageId: queueMessage.id,
+                    players: [],
+                    activeTester: interaction.user.id,
+                    mode,
+                    createdAt: Date.now()
+                };
 
-                if (queueMessage) {
-                    queueData = {
-                        channelId: queueChannel.id,
-                        messageId: queueMessage.id,
-                        players: [],
-                        activeTester: interaction.user.id
-                    };
-
-                    activeQueues.set(mode, queueData);
-                }
+                activeQueues.set(mode, queueData);
             }
         }
 
@@ -83,11 +106,10 @@ module.exports = {
             });
         }
 
-        const config = queueConfigs[mode];
-        const queueChannel = interaction.guild.channels.cache.get(queueData.channelId);
-        const queueMessage = await queueChannel.messages.fetch(queueData.messageId).catch(() => null);
+        const queueMessage = await interaction.channel.messages.fetch(queueData.messageId).catch(() => null);
 
         if (action === 'join') {
+
             if (queueData.players.includes(interaction.user.id)) {
                 return interaction.reply({
                     content: '❌ Already in queue.',
@@ -96,6 +118,7 @@ module.exports = {
             }
 
             queueData.players.push(interaction.user.id);
+
             await updateQueue(queueMessage, queueData, config);
 
             return interaction.reply({
@@ -105,7 +128,11 @@ module.exports = {
         }
 
         if (action === 'leave') {
-            queueData.players = queueData.players.filter(id => id !== interaction.user.id);
+
+            queueData.players = queueData.players.filter(
+                id => id !== interaction.user.id
+            );
+
             await updateQueue(queueMessage, queueData, config);
 
             return interaction.reply({
@@ -115,17 +142,20 @@ module.exports = {
         }
 
         if (action === 'close') {
+
             activeQueues.delete(mode);
 
-            await queueMessage.edit({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor('#ff0000')
-                        .setTitle(`🔒 ${config.title} Queue Closed`)
-                        .setDescription('Queue closed by tester.')
-                ],
-                components: []
-            });
+            if (queueMessage) {
+                await queueMessage.edit({
+                    embeds: [
+                        new EmbedBuilder()
+                            .setColor('#ff0000')
+                            .setTitle(`🔒 ${config.title} Queue Closed`)
+                            .setDescription('Queue closed by tester.')
+                    ],
+                    components: []
+                });
+            }
 
             return interaction.reply({
                 content: '✅ Queue closed.',
@@ -136,6 +166,9 @@ module.exports = {
 };
 
 async function updateQueue(message, queueData, config) {
+
+    if (!message) return;
+
     const queueList = queueData.players.length
         ? queueData.players.map((id, i) => `${i + 1}. <@${id}>`).join('\n')
         : 'No players in queue.';
