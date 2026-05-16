@@ -1,6 +1,5 @@
 const {
     SlashCommandBuilder,
-    PermissionFlagsBits,
     EmbedBuilder,
     ActionRowBuilder,
     ButtonBuilder,
@@ -8,13 +7,26 @@ const {
     StringSelectMenuBuilder
 } = require('discord.js');
 
+const TESTER_ROLE_ID = '1501510241928609863';
+const CO_OWNER_ROLE_ID = '1498188043016999012';
+
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('registerpanel')
-        .setDescription('Send register panel')
-        .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+        .setName('panel')
+        .setDescription('Send the professional register panel'),
 
     async execute(interaction) {
+
+        const hasPermission =
+            interaction.member.roles.cache.has(TESTER_ROLE_ID) ||
+            interaction.member.roles.cache.has(CO_OWNER_ROLE_ID);
+
+        if (!hasPermission) {
+            return interaction.reply({
+                content: '❌ Only testers or co-owners can use this command.',
+                ephemeral: true
+            });
+        }
 
         const registerEmbed = new EmbedBuilder()
             .setColor('#2b2d31')
@@ -22,10 +34,10 @@ module.exports = {
             .setDescription(
                 'Register your Minecraft profile before joining queues.\n\n' +
                 '• Save your IGN permanently\n' +
-                '• Join waitlists\n' +
-                '• Track your ranks\n' +
-                '• Store test history\n\n' +
-                'Click the button below to register.'
+                '• Join gamemode waitlists\n' +
+                '• Store test history\n' +
+                '• Track your ranks permanently\n\n' +
+                'Click the button below to register your profile.'
             )
             .setFooter({
                 text: 'PrimePVP Registration System'
@@ -88,7 +100,7 @@ module.exports = {
         });
 
         return interaction.reply({
-            content: '✅ Register panel sent.',
+            content: '✅ Professional register panel sent.',
             ephemeral: true
         });
     }
