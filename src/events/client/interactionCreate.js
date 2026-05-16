@@ -12,13 +12,19 @@ const {
     queueConfigs
 } = require('../../commands/setup/openqueue');
 
-const {
-    tierRoles
-} = require('../../data/tierConfig');
-
 const TESTER_ROLE_ID = '1501510241928609863';
 const TEST_CATEGORY_ID = '1502168943585132605';
 const RESULTS_CHANNEL_ID = '1501883031969861672';
+
+const modeEmojis = {
+    sword: '1505123350585016350',
+    axe: '1505123877221826580',
+    crystal: '1505123466507059200',
+    nethpot: '1505123275578150953',
+    smp: '1505123561206190242',
+    mace: '1505123512455794790',
+    uhc: '1505123828412715029'
+};
 
 module.exports = {
     name: Events.InteractionCreate,
@@ -38,15 +44,14 @@ module.exports = {
             return;
         }
 
-        // TIER DROPDOWN
         if (interaction.isStringSelectMenu()) {
 
-            if (interaction.customId === 'tier_select') {
+            if (interaction.customId.startsWith('tier_select_')) {
 
-                const selectedTier = interaction.values[0];
+                const mode = interaction.customId.split('_')[2];
+                const selectedTier = interaction.values[0].toUpperCase();
 
                 const desc = interaction.message.embeds[0]?.description || '';
-
                 const playerId = desc.match(/<@(\d+)>/)?.[1];
 
                 if (!playerId) {
@@ -65,16 +70,18 @@ module.exports = {
                     });
                 }
 
-                const mode = desc.includes('Sword') ? 'sword' : 'crystal';
-
-                const tierRoleName = tierRoles?.[mode]?.[selectedTier] || selectedTier.toUpperCase();
-
-                let role = interaction.guild.roles.cache.find(r => r.name === tierRoleName);
+                let role = interaction.guild.roles.cache.find(r => r.name === selectedTier);
 
                 if (!role) {
                     role = await interaction.guild.roles.create({
-                        name: tierRoleName,
+                        name: selectedTier,
+                        icon: modeEmojis[mode],
                         reason: 'Auto created tier role'
+                    }).catch(async () => {
+                        return await interaction.guild.roles.create({
+                            name: `${selectedTier}`,
+                            reason: 'Fallback tier role'
+                        });
                     });
                 }
 
@@ -87,10 +94,11 @@ module.exports = {
                         embeds: [
                             new EmbedBuilder()
                                 .setColor('#f1c40f')
-                                .setTitle('🏆 Tier Result')
+                                .setTitle('🏆 Tier Update')
                                 .setDescription(
                                     `👤 **Player**\n<@${member.id}>\n\n` +
-                                    `🏅 **Rank Earned**\n${tierRoleName}\n\n` +
+                                    `⚔️ **Gamemode**\n${mode}\n\n` +
+                                    `🏅 **Rank Earned**\n${selectedTier}\n\n` +
                                     `🧑‍💻 **Tester**\n<@${interaction.user.id}>`
                                 )
                         ]
@@ -98,7 +106,7 @@ module.exports = {
                 }
 
                 await interaction.reply({
-                    content: `✅ Assigned ${tierRoleName}`,
+                    content: `✅ Assigned ${selectedTier}`,
                     ephemeral: true
                 });
 
@@ -126,10 +134,8 @@ module.exports = {
         const config = queueConfigs[mode];
 
         const queueChannel = interaction.guild.channels.cache.get(queueData.channelId);
-
         const queueMessage = await queueChannel.messages.fetch(queueData.messageId).catch(() => null);
 
-        // JOIN
         if (action === 'join') {
 
             if (queueData.players.includes(interaction.user.id)) {
@@ -149,7 +155,6 @@ module.exports = {
             });
         }
 
-        // LEAVE
         if (action === 'leave') {
 
             queueData.players = queueData.players.filter(id => id !== interaction.user.id);
@@ -162,7 +167,6 @@ module.exports = {
             });
         }
 
-        // TESTER ONLY
         if (interaction.user.id !== queueData.activeTester) {
             return interaction.reply({
                 content: '❌ Only tester can use this.',
@@ -170,7 +174,6 @@ module.exports = {
             });
         }
 
-        // NEXT PLAYER
         if (action === 'next') {
 
             const playerId = queueData.players.shift();
@@ -195,36 +198,32 @@ module.exports = {
                     },
                     {
                         id: playerId,
-                        allow: [
-                            PermissionFlagsBits.ViewChannel,
-                            PermissionFlagsBits.SendMessages
-                        ]
+                        allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]
                     },
                     {
                         id: TESTER_ROLE_ID,
-                        allow: [
-                            PermissionFlagsBits.ViewChannel,
-                            PermissionFlagsBits.SendMessages
-                        ]
+                        allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]
                     }
                 ]
             });
 
+            const emojiId = modeEmojis[mode];
+
             const row = new ActionRowBuilder().addComponents(
                 new StringSelectMenuBuilder()
-                    .setCustomId('tier_select')
+                    .setCustomId(`tier_select_${mode}`)
                     .setPlaceholder('Select tier')
                     .addOptions([
-                        { label: 'HT1', value: 'ht1' },
-                        { label: 'LT1', value: 'lt1' },
-                        { label: 'HT2', value: 'ht2' },
-                        { label: 'LT2', value: 'lt2' },
-                        { label: 'HT3', value: 'ht3' },
-                        { label: 'LT3', value: 'lt3' },
-                        { label: 'HT4', value: 'ht4' },
-                        { label: 'LT4', value: 'lt4' },
-                        { label: 'HT5', value: 'ht5' },
-                        { label: 'LT5', value: 'lt5' }
+                        { label: 'HT1', value: 'ht1', emoji: { id: emojiId } },
+                        { label: 'LT1', value: 'lt1', emoji: { id: emojiId } },
+                        { label: 'HT2', value: 'ht2', emoji: { id: emojiId } },
+                        { label: 'LT2', value: 'lt2', emoji: { id: emojiId } },
+                        { label: 'HT3', value: 'ht3', emoji: { id: emojiId } },
+                        { label: 'LT3', value: 'lt3', emoji: { id: emojiId } },
+                        { label: 'HT4', value: 'ht4', emoji: { id: emojiId } },
+                        { label: 'LT4', value: 'lt4', emoji: { id: emojiId } },
+                        { label: 'HT5', value: 'ht5', emoji: { id: emojiId } },
+                        { label: 'LT5', value: 'lt5', emoji: { id: emojiId } }
                     ])
             );
 
@@ -250,7 +249,6 @@ module.exports = {
             });
         }
 
-        // CLOSE QUEUE
         if (action === 'close') {
 
             activeQueues.delete(mode);
