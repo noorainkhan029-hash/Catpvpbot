@@ -1,7 +1,9 @@
 const {
     Events,
     ChannelType,
-    PermissionFlagsBits
+    PermissionFlagsBits,
+    ActionRowBuilder,
+    StringSelectMenuBuilder
 } = require('discord.js');
 
 const {
@@ -45,7 +47,6 @@ module.exports = {
             return;
         }
 
-        // BUTTONS
         if (!interaction.isButton()) return;
 
         const [action, mode] = interaction.customId.split('_');
@@ -79,7 +80,6 @@ module.exports = {
             });
         }
 
-        // JOIN BUTTON
         if (action === 'join') {
 
             if (queueData.players.includes(interaction.user.id)) {
@@ -99,7 +99,6 @@ module.exports = {
             });
         }
 
-        // LEAVE BUTTON
         if (action === 'leave') {
 
             queueData.players = queueData.players.filter(id => id !== interaction.user.id);
@@ -112,7 +111,6 @@ module.exports = {
             });
         }
 
-        // NEXT BUTTON
         if (action === 'next') {
 
             if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
@@ -145,7 +143,6 @@ module.exports = {
                             id: interaction.guild.id,
                             deny: [PermissionFlagsBits.ViewChannel]
                         },
-
                         {
                             id: member.id,
                             allow: [
@@ -154,7 +151,6 @@ module.exports = {
                                 PermissionFlagsBits.ReadMessageHistory
                             ]
                         },
-
                         {
                             id: interaction.user.id,
                             allow: [
@@ -167,23 +163,79 @@ module.exports = {
                     ]
                 });
 
+                const tierMenu = new ActionRowBuilder().addComponents(
+                    new StringSelectMenuBuilder()
+                        .setCustomId('tier_select')
+                        .setPlaceholder('Select test result tier')
+                        .addOptions([
+                            {
+                                label: 'HT1',
+                                value: 'ht1',
+                                emoji: '⚔️'
+                            },
+                            {
+                                label: 'LT1',
+                                value: 'lt1',
+                                emoji: '🧪'
+                            },
+                            {
+                                label: 'HT2',
+                                value: 'ht2',
+                                emoji: '⚔️'
+                            },
+                            {
+                                label: 'LT2',
+                                value: 'lt2',
+                                emoji: '🧪'
+                            },
+                            {
+                                label: 'HT3',
+                                value: 'ht3',
+                                emoji: '⚔️'
+                            },
+                            {
+                                label: 'LT3',
+                                value: 'lt3',
+                                emoji: '🧪'
+                            },
+                            {
+                                label: 'HT4',
+                                value: 'ht4',
+                                emoji: '⚔️'
+                            },
+                            {
+                                label: 'LT4',
+                                value: 'lt4',
+                                emoji: '🧪'
+                            },
+                            {
+                                label: 'HT5',
+                                value: 'ht5',
+                                emoji: '⚔️'
+                            },
+                            {
+                                label: 'LT5',
+                                value: 'lt5',
+                                emoji: '🧪'
+                            }
+                        ])
+                );
+
                 await createdChannel.send({
                     embeds: [
                         {
                             color: 0x00ff88,
-
                             title: `${config.emoji} Test Started`,
-
                             description:
                                 `👤 **Player**\n<@${member.id}>\n\n` +
                                 `🧑‍💻 **Tester**\n<@${interaction.user.id}>\n\n` +
                                 `⚔️ **Gamemode**\n${config.title}`,
-
                             footer: {
                                 text: 'PrimeTiers Test Session'
                             }
                         }
-                    ]
+                    ],
+                    components: [tierMenu]
                 });
             }
 
@@ -195,7 +247,6 @@ module.exports = {
             });
         }
 
-        // CLOSE BUTTON
         if (action === 'close') {
 
             if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
@@ -209,26 +260,19 @@ module.exports = {
 
             await message.edit({
                 content: '',
-
                 embeds: [
                     {
                         color: 0xff3b30,
-
                         title: `🔒 ${config.title} Queue Closed`,
-
                         description:
                             `This testing session has ended. You will be notified here when a new queue opens.\n\n` +
-
                             `📋 **Reason**\nQueue manually ended by tester\n\n` +
-
                             `⏰ **Session Ended**\n<t:${Math.floor(Date.now() / 1000)}:F>`,
-
                         footer: {
                             text: 'Thank you for testing!'
                         }
                     }
                 ],
-
                 components: []
             });
 
@@ -252,18 +296,12 @@ async function updateQueueMessage(message, queueData, config) {
         embeds: [
             {
                 color: 0x00ff88,
-
                 title: `${config.emoji} ${config.title} Queue Available!`,
-
                 description:
                     `The queue is now open and updates in real-time.\n\n` +
-
                     `📋 **Queue**\n${queueList}\n\n` +
-
                     `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>\n\n` +
-
                     `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`,
-
                 footer: {
                     text: 'PrimeTiers Queue'
                 }
