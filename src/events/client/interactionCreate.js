@@ -31,6 +31,17 @@ module.exports = {
             // BUTTONS
             if (interaction.isButton()) {
 
+                if (
+                    interaction.customId === "join_queue" ||
+                    interaction.customId === "leave_queue" ||
+                    interaction.customId === "next_queue" ||
+                    interaction.customId === "close_queue"
+                ) {
+                    const queueButtons = require("../../interactions/buttons/queueButtons");
+                    await queueButtons(interaction, client);
+                    return;
+                }
+
                 await interaction.deferUpdate().catch(() => {});
 
                 // REGISTER BUTTON
@@ -60,39 +71,6 @@ module.exports = {
                         ephemeral: true
                     });
 
-                    return;
-                }
-
-                // QUEUE BUTTONS
-                if (interaction.customId === "join_queue") {
-                    await interaction.followUp({
-                        content: "✅ You joined the queue.",
-                        ephemeral: true
-                    });
-                    return;
-                }
-
-                if (interaction.customId === "leave_queue") {
-                    await interaction.followUp({
-                        content: "📤 You left the queue.",
-                        ephemeral: true
-                    });
-                    return;
-                }
-
-                if (interaction.customId === "next_queue") {
-                    await interaction.followUp({
-                        content: "⏭️ Queue moved to the next player.",
-                        ephemeral: true
-                    });
-                    return;
-                }
-
-                if (interaction.customId === "close_queue") {
-                    await interaction.followUp({
-                        content: "🔒 Queue closed successfully.",
-                        ephemeral: true
-                    });
                     return;
                 }
             }
