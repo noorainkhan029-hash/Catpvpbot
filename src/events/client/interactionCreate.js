@@ -9,8 +9,8 @@ const {
     queueConfigs
 } = require('../../commands/setup/openqueue');
 
-const TESTER_ROLE_ID = '1502168943585132605';
-const TEST_CATEGORY_ID = '1501510241928609863';
+const TESTER_ROLE_ID = '1501510241928609863';
+const TEST_CATEGORY_ID = '1502168943585132605';
 
 module.exports = {
     name: Events.InteractionCreate,
@@ -27,6 +27,13 @@ module.exports = {
                 await command.execute(interaction);
             } catch (error) {
                 console.error(error);
+
+                if (interaction.replied || interaction.deferred) {
+                    return interaction.followUp({
+                        content: 'Command error.',
+                        ephemeral: true
+                    });
+                }
 
                 return interaction.reply({
                     content: 'Command error.',
@@ -54,7 +61,21 @@ module.exports = {
 
         const channel = interaction.guild.channels.cache.get(queueData.channelId);
 
-        const message = await channel.messages.fetch(queueData.messageId);
+        if (!channel) {
+            return interaction.reply({
+                content: 'Queue channel not found.',
+                ephemeral: true
+            });
+        }
+
+        const message = await channel.messages.fetch(queueData.messageId).catch(() => null);
+
+        if (!message) {
+            return interaction.reply({
+                content: 'Queue message not found.',
+                ephemeral: true
+            });
+        }
 
         if (action === 'join') {
 
@@ -77,9 +98,7 @@ module.exports = {
 
         if (action === 'leave') {
 
-            queueData.players = queueData.players.filter(
-                id => id !== interaction.user.id
-            );
+            queueData.players = queueData.players.filter(id => id !== interaction.user.id);
 
             await updateQueueMessage(message, queueData, config);
 
