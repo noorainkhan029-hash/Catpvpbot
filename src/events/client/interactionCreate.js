@@ -5,7 +5,7 @@ const {
 const {
     activeQueues,
     queueConfigs
-} = require('../commands/setup/openqueue');
+} = require('../../commands/setup/openqueue');
 
 module.exports = {
     name: Events.InteractionCreate,
