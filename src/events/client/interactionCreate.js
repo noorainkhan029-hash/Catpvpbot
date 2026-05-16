@@ -11,40 +11,120 @@ const {
     queueConfigs
 } = require('../../commands/setup/openqueue');
 
+const {
+    tierRoles,
+    cooldownRoles
+} = require('../../data/tierConfig');
+
 const TESTER_ROLE_ID = '1501510241928609863';
 const TEST_CATEGORY_ID = '1502168943585132605';
+const RESULTS_CHANNEL_ID = '1501883031969861672';
 
 module.exports = {
     name: Events.InteractionCreate,
 
     async execute(interaction) {
 
-        // SLASH COMMANDS
-        if (interaction.isChatInputCommand()) {
+        if (interaction.isStringSelectMenu()) {
 
-            const command = interaction.client.commands.get(interaction.commandName);
+            if (interaction.customId === 'tier_select') {
 
-            if (!command) return;
+                const selectedTier = interaction.values[0];
 
-            try {
-                await command.execute(interaction);
-            } catch (error) {
-                console.error(error);
+                const memberMention = interaction.message.embeds[0]?.description?.match(/<@(\d+)>/)?.[1];
 
-                if (interaction.replied || interaction.deferred) {
-                    return interaction.followUp({
-                        content: '❌ Command error.',
+                if (!memberMention) {
+                    return interaction.reply({
+                        content: '❌ Failed to detect player.',
                         ephemeral: true
                     });
                 }
 
-                return interaction.reply({
-                    content: '❌ Command error.',
-                    ephemeral: true
-                });
-            }
+                const member = await interaction.guild.members.fetch(memberMention).catch(() => null);
 
-            return;
+                if (!member) {
+                    return interaction.reply({
+                        content: '❌ Player not found.',
+                        ephemeral: true
+                    });
+                }
+
+                const mode = interaction.channel.name.includes('test-')
+                    ? interaction.message.embeds[0]?.description?.includes('Sword')
+                        ? 'sword'
+                        : 'crystal'
+                    : 'sword';
+
+                const tierRoleName = tierRoles[mode]?.[selectedTier];
+
+                let role = interaction.guild.roles.cache.find(r => r.name === tierRoleName);
+
+                if (!role) {
+                    role = await interaction.guild.roles.create({
+                        name: tierRoleName,
+                        reason: 'Automatic tier role creation'
+                    });
+                }
+
+                const allTierRoles = Object.values(tierRoles)
+                    .flatMap(modeData => Object.values(modeData));
+
+                const oldRoles = member.roles.cache.filter(r =>
+                    allTierRoles.includes(r.name)
+                );
+
+                for (const [, oldRole] of oldRoles) {
+                    await member.roles.remove(oldRole).catch(() => null);
+                }
+
+                await member.roles.add(role).catch(() => null);
+
+                const cooldownRoleId = cooldownRoles[mode];
+
+                if (cooldownRoleId) {
+                    const cooldownRole = interaction.guild.roles.cache.get(cooldownRoleId);
+
+                    if (cooldownRole) {
+                        await member.roles.add(cooldownRole).catch(() => null);
+
+                        setTimeout(async () => {
+                            await member.roles.remove(cooldownRole).catch(() => null);
+                        }, 5 * 24 * 60 * 60 * 1000);
+                    }
+                }
+
+                const resultsChannel = interaction.guild.channels.cache.get(RESULTS_CHANNEL_ID);
+
+                if (resultsChannel) {
+                    await resultsChannel.send({
+                        embeds: [
+                            {
+                                color: 0x00ff88,
+                                title: 'Test Results',
+                                description:
+                                    `👤 **Player**\n<@${member.id}>\n\n` +
+                                    `🏆 **Result**\n${tierRoleName}\n\n` +
+                                    `🧑‍💻 **Tester**\n<@${interaction.user.id}>\n\n` +
+                                    `🕒 **Completed**\n<t:${Math.floor(Date.now() / 1000)}:F>`,
+                                footer: {
+                                    text: 'PrimeTiers Results'
+                                }
+                            }
+                        ]
+                    });
+                }
+
+                await interaction.reply({
+                    content: `✅ Assigned ${tierRoleName} to ${member.user.username}`,
+                    ephemeral: false
+                });
+
+                setTimeout(async () => {
+                    await interaction.channel.delete().catch(() => null);
+                }, 5000);
+
+                return;
+            }
         }
 
         if (!interaction.isButton()) return;
@@ -61,7 +141,6 @@ module.exports = {
         }
 
         const config = queueConfigs[mode];
-
         const channel = interaction.guild.channels.cache.get(queueData.channelId);
 
         if (!channel) {
@@ -81,7 +160,6 @@ module.exports = {
         }
 
         if (action === 'join') {
-
             if (queueData.players.includes(interaction.user.id)) {
                 return interaction.reply({
                     content: '❌ You are already in queue.',
@@ -90,194 +168,10 @@ module.exports = {
             }
 
             queueData.players.push(interaction.user.id);
-
             await updateQueueMessage(message, queueData, config);
 
             return interaction.reply({
                 content: '✅ Joined queue.',
-                ephemeral: true
-            });
-        }
-
-        if (action === 'leave') {
-
-            queueData.players = queueData.players.filter(id => id !== interaction.user.id);
-
-            await updateQueueMessage(message, queueData, config);
-
-            return interaction.reply({
-                content: '🚪 Left queue.',
-                ephemeral: true
-            });
-        }
-
-        if (action === 'next') {
-
-            if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
-                return interaction.reply({
-                    content: '❌ Only testers can use this button.',
-                    ephemeral: true
-                });
-            }
-
-            const nextPlayer = queueData.players.shift();
-
-            if (!nextPlayer) {
-                return interaction.reply({
-                    content: '❌ Queue is empty.',
-                    ephemeral: true
-                });
-            }
-
-            const member = await interaction.guild.members.fetch(nextPlayer).catch(() => null);
-
-            if (member) {
-
-                const createdChannel = await interaction.guild.channels.create({
-                    name: `test-${member.user.username}`,
-                    type: ChannelType.GuildText,
-                    parent: TEST_CATEGORY_ID,
-
-                    permissionOverwrites: [
-                        {
-                            id: interaction.guild.id,
-                            deny: [PermissionFlagsBits.ViewChannel]
-                        },
-                        {
-                            id: member.id,
-                            allow: [
-                                PermissionFlagsBits.ViewChannel,
-                                PermissionFlagsBits.SendMessages,
-                                PermissionFlagsBits.ReadMessageHistory
-                            ]
-                        },
-                        {
-                            id: interaction.user.id,
-                            allow: [
-                                PermissionFlagsBits.ViewChannel,
-                                PermissionFlagsBits.SendMessages,
-                                PermissionFlagsBits.ReadMessageHistory,
-                                PermissionFlagsBits.ManageChannels
-                            ]
-                        }
-                    ]
-                });
-
-                const tierMenu = new ActionRowBuilder().addComponents(
-                    new StringSelectMenuBuilder()
-                        .setCustomId('tier_select')
-                        .setPlaceholder('Select test result tier')
-                        .addOptions([
-                            {
-                                label: 'HT1',
-                                value: 'ht1',
-                                emoji: '⚔️'
-                            },
-                            {
-                                label: 'LT1',
-                                value: 'lt1',
-                                emoji: '🧪'
-                            },
-                            {
-                                label: 'HT2',
-                                value: 'ht2',
-                                emoji: '⚔️'
-                            },
-                            {
-                                label: 'LT2',
-                                value: 'lt2',
-                                emoji: '🧪'
-                            },
-                            {
-                                label: 'HT3',
-                                value: 'ht3',
-                                emoji: '⚔️'
-                            },
-                            {
-                                label: 'LT3',
-                                value: 'lt3',
-                                emoji: '🧪'
-                            },
-                            {
-                                label: 'HT4',
-                                value: 'ht4',
-                                emoji: '⚔️'
-                            },
-                            {
-                                label: 'LT4',
-                                value: 'lt4',
-                                emoji: '🧪'
-                            },
-                            {
-                                label: 'HT5',
-                                value: 'ht5',
-                                emoji: '⚔️'
-                            },
-                            {
-                                label: 'LT5',
-                                value: 'lt5',
-                                emoji: '🧪'
-                            }
-                        ])
-                );
-
-                await createdChannel.send({
-                    embeds: [
-                        {
-                            color: 0x00ff88,
-                            title: `${config.emoji} Test Started`,
-                            description:
-                                `👤 **Player**\n<@${member.id}>\n\n` +
-                                `🧑‍💻 **Tester**\n<@${interaction.user.id}>\n\n` +
-                                `⚔️ **Gamemode**\n${config.title}`,
-                            footer: {
-                                text: 'PrimeTiers Test Session'
-                            }
-                        }
-                    ],
-                    components: [tierMenu]
-                });
-            }
-
-            await updateQueueMessage(message, queueData, config);
-
-            return interaction.reply({
-                content: `⏭️ Started test for <@${nextPlayer}>`,
-                ephemeral: true
-            });
-        }
-
-        if (action === 'close') {
-
-            if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
-                return interaction.reply({
-                    content: '❌ Only testers can close queues.',
-                    ephemeral: true
-                });
-            }
-
-            activeQueues.delete(mode);
-
-            await message.edit({
-                content: '',
-                embeds: [
-                    {
-                        color: 0xff3b30,
-                        title: `🔒 ${config.title} Queue Closed`,
-                        description:
-                            `This testing session has ended. You will be notified here when a new queue opens.\n\n` +
-                            `📋 **Reason**\nQueue manually ended by tester\n\n` +
-                            `⏰ **Session Ended**\n<t:${Math.floor(Date.now() / 1000)}:F>`,
-                        footer: {
-                            text: 'Thank you for testing!'
-                        }
-                    }
-                ],
-                components: []
-            });
-
-            return interaction.reply({
-                content: '🔒 Queue closed.',
                 ephemeral: true
             });
         }
@@ -287,9 +181,7 @@ module.exports = {
 async function updateQueueMessage(message, queueData, config) {
 
     const queueList = queueData.players.length
-        ? queueData.players
-            .map((id, index) => `${index + 1}. <@${id}>`)
-            .join('\n')
+        ? queueData.players.map((id, index) => `${index + 1}. <@${id}>`).join('\n')
         : 'No players in queue.';
 
     await message.edit({
@@ -298,10 +190,8 @@ async function updateQueueMessage(message, queueData, config) {
                 color: 0x00ff88,
                 title: `${config.emoji} ${config.title} Queue Available!`,
                 description:
-                    `The queue is now open and updates in real-time.\n\n` +
                     `📋 **Queue**\n${queueList}\n\n` +
-                    `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>\n\n` +
-                    `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`,
+                    `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>`,
                 footer: {
                     text: 'PrimeTiers Queue'
                 }
