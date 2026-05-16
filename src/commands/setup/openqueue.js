@@ -23,22 +23,45 @@ module.exports = {
             .getString("gamemode")
             .toLowerCase();
 
-        // Fix stale queues
+        // Check existing queue from memory
         const existing = activeQueues.get(gamemode);
 
         if (existing) {
-
-            const existingChannel =
-                interaction.guild.channels.cache.get(existing);
+            const existingChannel = interaction.guild.channels.cache.get(existing);
 
             if (existingChannel) {
+                // Give access instead of blocking
+                await existingChannel.permissionOverwrites.edit(interaction.user.id, {
+                    ViewChannel: true,
+                    SendMessages: true
+                });
+
                 return interaction.reply({
-                    content: "❌ Queue already open.",
+                    content: `✅ Queue already exists: ${existingChannel}`,
                     ephemeral: true
                 });
             }
 
             activeQueues.delete(gamemode);
+        }
+
+        // Check if channel already exists after bot restart
+        const foundChannel = interaction.guild.channels.cache.find(
+            c => c.name === `waitlist-${gamemode}`
+        );
+
+        if (foundChannel) {
+            activeQueues.set(gamemode, foundChannel.id);
+
+            await foundChannel.permissionOverwrites.edit(interaction.user.id, {
+                ViewChannel: true,
+                SendMessages: true
+            });
+
+            return interaction.reply({
+                content: `✅ Existing queue found: ${foundChannel}`,
+                ephemeral: true
+            });
         }
 
         // Create queue channel
