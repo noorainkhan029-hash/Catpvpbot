@@ -120,7 +120,8 @@ module.exports = {
         const queueData = {
             players: [],
             activeTester: interaction.user.id,
-            mode
+            mode,
+            createdAt: Date.now()
         };
 
         const embed = createQueueEmbed(queueData, config);
@@ -128,13 +129,13 @@ module.exports = {
         const row1 = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setCustomId(`join_${mode}`)
-                .setLabel('Join')
+                .setLabel('Join Queue')
                 .setEmoji('✅')
                 .setStyle(ButtonStyle.Success),
 
             new ButtonBuilder()
                 .setCustomId(`leave_${mode}`)
-                .setLabel('Leave')
+                .setLabel('Leave Queue')
                 .setEmoji('🚪')
                 .setStyle(ButtonStyle.Secondary)
         );
@@ -142,19 +143,19 @@ module.exports = {
         const row2 = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setCustomId(`next_${mode}`)
-                .setLabel('Next')
+                .setLabel('Next Player')
                 .setEmoji('⏭️')
                 .setStyle(ButtonStyle.Primary),
 
             new ButtonBuilder()
                 .setCustomId(`close_${mode}`)
-                .setLabel('Close')
+                .setLabel('Close Queue')
                 .setEmoji('🔒')
                 .setStyle(ButtonStyle.Danger)
         );
 
         const message = await channel.send({
-            content: `<@&${config.roleId}> ${config.emoji} ${config.title} Queue is now open.`,
+            content: `## ${config.emoji} ${config.title} Queue Opened\n<@&${config.roleId}>`,
             embeds: [embed],
             components: [row1, row2]
         });
@@ -165,7 +166,7 @@ module.exports = {
         activeQueues.set(mode, queueData);
 
         await interaction.reply({
-            content: `✅ Queue opened in ${channel}`,
+            content: `✅ ${config.title} queue opened successfully in ${channel}`,
             ephemeral: true
         });
     },
@@ -178,20 +179,24 @@ function createQueueEmbed(queueData, config) {
 
     const queueList = queueData.players.length
         ? queueData.players
-            .map((id, index) => `${index + 1}. <@${id}>`)
+            .map((id, index) => `> ${index + 1}. <@${id}>`)
             .join('\n')
-        : 'No players in queue.';
+        : '> No players in queue.';
 
     return new EmbedBuilder()
-        .setColor('#00ff88')
-        .setTitle(`${config.emoji} ${config.title} Queue Available!`)
+        .setColor('#2b2d31')
+        .setTitle(`${config.emoji} ${config.title} Testing Queue`)
         .setDescription(
-            `The queue is now open and updates in real-time.\n\n` +
-            `📋 **Queue**\n${queueList}\n\n` +
-            `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>\n\n` +
-            `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`
+            `### 📋 Queue List\n${queueList}\n\n` +
+            `### 👑 Active Tester\n> <@${queueData.activeTester}>\n\n` +
+            `### 📊 Queue Stats\n` +
+            `> Players Waiting: ${queueData.players.length}\n` +
+            `> Gamemode: ${config.title}\n\n` +
+            `### 🕒 Queue Opened\n` +
+            `> <t:${Math.floor(queueData.createdAt / 1000)}:R>`
         )
         .setFooter({
-            text: 'PrimeTiers Queue'
-        });
+            text: 'PrimeTiers Queue System'
+        })
+        .setTimestamp();
 }
