@@ -12,6 +12,26 @@ module.exports = {
 
     async execute(interaction) {
 
+        if (interaction.isChatInputCommand()) {
+
+            const command = interaction.client.commands.get(interaction.commandName);
+
+            if (!command) return;
+
+            try {
+                await command.execute(interaction);
+            } catch (error) {
+                console.error(error);
+
+                return interaction.reply({
+                    content: 'Command error.',
+                    ephemeral: true
+                });
+            }
+
+            return;
+        }
+
         if (!interaction.isButton()) return;
 
         const [action, mode] = interaction.customId.split('_');
@@ -125,11 +145,8 @@ async function updateQueueMessage(message, queueData, config) {
 
                 description:
                     `The queue is now open and updates in real-time.\n\n` +
-
                     `📋 **Queue**\n${queueList}\n\n` +
-
                     `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>\n\n` +
-
                     `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`,
 
                 footer: {
