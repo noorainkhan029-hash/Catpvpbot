@@ -25,6 +25,34 @@ module.exports = {
 
     async execute(interaction) {
 
+        // FIXED SLASH COMMANDS
+        if (interaction.isChatInputCommand()) {
+
+            const command = interaction.client.commands.get(interaction.commandName);
+
+            if (!command) return;
+
+            try {
+                await command.execute(interaction);
+            } catch (error) {
+                console.error(error);
+
+                if (interaction.replied || interaction.deferred) {
+                    return interaction.followUp({
+                        content: '❌ Command error.',
+                        ephemeral: true
+                    });
+                }
+
+                return interaction.reply({
+                    content: '❌ Command error.',
+                    ephemeral: true
+                });
+            }
+
+            return;
+        }
+
         if (interaction.isStringSelectMenu()) {
 
             if (interaction.customId === 'tier_select') {
@@ -49,13 +77,11 @@ module.exports = {
                     });
                 }
 
-                const mode = interaction.channel.name.includes('test-')
-                    ? interaction.message.embeds[0]?.description?.includes('Sword')
-                        ? 'sword'
-                        : 'crystal'
-                    : 'sword';
+                const mode = interaction.message.embeds[0]?.description?.includes('Sword')
+                    ? 'sword'
+                    : 'crystal';
 
-                const tierRoleName = tierRoles[mode]?.[selectedTier];
+                const tierRoleName = tierRoles?.[mode]?.[selectedTier] || selectedTier.toUpperCase();
 
                 let role = interaction.guild.roles.cache.find(r => r.name === tierRoleName);
 
@@ -66,32 +92,7 @@ module.exports = {
                     });
                 }
 
-                const allTierRoles = Object.values(tierRoles)
-                    .flatMap(modeData => Object.values(modeData));
-
-                const oldRoles = member.roles.cache.filter(r =>
-                    allTierRoles.includes(r.name)
-                );
-
-                for (const [, oldRole] of oldRoles) {
-                    await member.roles.remove(oldRole).catch(() => null);
-                }
-
                 await member.roles.add(role).catch(() => null);
-
-                const cooldownRoleId = cooldownRoles[mode];
-
-                if (cooldownRoleId) {
-                    const cooldownRole = interaction.guild.roles.cache.get(cooldownRoleId);
-
-                    if (cooldownRole) {
-                        await member.roles.add(cooldownRole).catch(() => null);
-
-                        setTimeout(async () => {
-                            await member.roles.remove(cooldownRole).catch(() => null);
-                        }, 5 * 24 * 60 * 60 * 1000);
-                    }
-                }
 
                 const resultsChannel = interaction.guild.channels.cache.get(RESULTS_CHANNEL_ID);
 
@@ -100,12 +101,11 @@ module.exports = {
                         embeds: [
                             {
                                 color: 0x00ff88,
-                                title: 'Test Results',
+                                title: '🏆 Test Results',
                                 description:
                                     `👤 **Player**\n<@${member.id}>\n\n` +
-                                    `🏆 **Result**\n${tierRoleName}\n\n` +
-                                    `🧑‍💻 **Tester**\n<@${interaction.user.id}>\n\n` +
-                                    `🕒 **Completed**\n<t:${Math.floor(Date.now() / 1000)}:F>`,
+                                    `🏅 **Tier Earned**\n${tierRoleName}\n\n` +
+                                    `🧑‍💻 **Tester**\n<@${interaction.user.id}>`,
                                 footer: {
                                     text: 'PrimeTiers Results'
                                 }
@@ -115,8 +115,8 @@ module.exports = {
                 }
 
                 await interaction.reply({
-                    content: `✅ Assigned ${tierRoleName} to ${member.user.username}`,
-                    ephemeral: false
+                    content: `✅ Assigned ${tierRoleName}`,
+                    ephemeral: true
                 });
 
                 setTimeout(async () => {
