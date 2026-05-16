@@ -1,11 +1,16 @@
 const {
-    Events
+    Events,
+    ChannelType,
+    PermissionFlagsBits
 } = require('discord.js');
 
 const {
     activeQueues,
     queueConfigs
 } = require('../../commands/setup/openqueue');
+
+const TESTER_ROLE_ID = '1502168943585132605';
+const TEST_CATEGORY_ID = '1501510241928609863';
 
 module.exports = {
     name: Events.InteractionCreate,
@@ -86,28 +91,68 @@ module.exports = {
 
         if (action === 'next') {
 
-            if (!interaction.member.permissions.has('ManageChannels')) {
+            if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
                 return interaction.reply({
-                    content: 'No permission.',
+                    content: 'Only testers can use this button.',
                     ephemeral: true
                 });
             }
 
-            queueData.players.shift();
+            const nextPlayer = queueData.players.shift();
+
+            if (!nextPlayer) {
+                return interaction.reply({
+                    content: 'Queue is empty.',
+                    ephemeral: true
+                });
+            }
+
+            const member = await interaction.guild.members.fetch(nextPlayer).catch(() => null);
+
+            if (member) {
+                await interaction.guild.channels.create({
+                    name: `test-${member.user.username}`,
+                    type: ChannelType.GuildText,
+                    parent: TEST_CATEGORY_ID,
+                    permissionOverwrites: [
+                        {
+                            id: interaction.guild.id,
+                            deny: [PermissionFlagsBits.ViewChannel]
+                        },
+                        {
+                            id: member.id,
+                            allow: [
+                                PermissionFlagsBits.ViewChannel,
+                                PermissionFlagsBits.SendMessages,
+                                PermissionFlagsBits.ReadMessageHistory
+                            ]
+                        },
+                        {
+                            id: interaction.user.id,
+                            allow: [
+                                PermissionFlagsBits.ViewChannel,
+                                PermissionFlagsBits.SendMessages,
+                                PermissionFlagsBits.ReadMessageHistory,
+                                PermissionFlagsBits.ManageChannels
+                            ]
+                        }
+                    ]
+                });
+            }
 
             await updateQueueMessage(message, queueData, config);
 
             return interaction.reply({
-                content: '⏭️ Moved to next player.',
+                content: `⏭️ Started test for <@${nextPlayer}>`,
                 ephemeral: true
             });
         }
 
         if (action === 'close') {
 
-            if (!interaction.member.permissions.has('ManageChannels')) {
+            if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
                 return interaction.reply({
-                    content: 'No permission.',
+                    content: 'Only testers can close queues.',
                     ephemeral: true
                 });
             }
