@@ -17,6 +17,7 @@ module.exports = {
 
     async execute(interaction) {
 
+        // SLASH COMMANDS
         if (interaction.isChatInputCommand()) {
 
             const command = interaction.client.commands.get(interaction.commandName);
@@ -30,13 +31,13 @@ module.exports = {
 
                 if (interaction.replied || interaction.deferred) {
                     return interaction.followUp({
-                        content: 'Command error.',
+                        content: '❌ Command error.',
                         ephemeral: true
                     });
                 }
 
                 return interaction.reply({
-                    content: 'Command error.',
+                    content: '❌ Command error.',
                     ephemeral: true
                 });
             }
@@ -44,6 +45,7 @@ module.exports = {
             return;
         }
 
+        // BUTTONS
         if (!interaction.isButton()) return;
 
         const [action, mode] = interaction.customId.split('_');
@@ -52,7 +54,7 @@ module.exports = {
 
         if (!queueData) {
             return interaction.reply({
-                content: 'Queue is not active.',
+                content: '❌ Queue is not active.',
                 ephemeral: true
             });
         }
@@ -63,7 +65,7 @@ module.exports = {
 
         if (!channel) {
             return interaction.reply({
-                content: 'Queue channel not found.',
+                content: '❌ Queue channel not found.',
                 ephemeral: true
             });
         }
@@ -72,16 +74,17 @@ module.exports = {
 
         if (!message) {
             return interaction.reply({
-                content: 'Queue message not found.',
+                content: '❌ Queue message not found.',
                 ephemeral: true
             });
         }
 
+        // JOIN BUTTON
         if (action === 'join') {
 
             if (queueData.players.includes(interaction.user.id)) {
                 return interaction.reply({
-                    content: 'You are already in queue.',
+                    content: '❌ You are already in queue.',
                     ephemeral: true
                 });
             }
@@ -96,6 +99,7 @@ module.exports = {
             });
         }
 
+        // LEAVE BUTTON
         if (action === 'leave') {
 
             queueData.players = queueData.players.filter(id => id !== interaction.user.id);
@@ -108,11 +112,12 @@ module.exports = {
             });
         }
 
+        // NEXT BUTTON
         if (action === 'next') {
 
             if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
                 return interaction.reply({
-                    content: 'Only testers can use this button.',
+                    content: '❌ Only testers can use this button.',
                     ephemeral: true
                 });
             }
@@ -121,7 +126,7 @@ module.exports = {
 
             if (!nextPlayer) {
                 return interaction.reply({
-                    content: 'Queue is empty.',
+                    content: '❌ Queue is empty.',
                     ephemeral: true
                 });
             }
@@ -129,15 +134,18 @@ module.exports = {
             const member = await interaction.guild.members.fetch(nextPlayer).catch(() => null);
 
             if (member) {
-                await interaction.guild.channels.create({
+
+                const createdChannel = await interaction.guild.channels.create({
                     name: `test-${member.user.username}`,
                     type: ChannelType.GuildText,
                     parent: TEST_CATEGORY_ID,
+
                     permissionOverwrites: [
                         {
                             id: interaction.guild.id,
                             deny: [PermissionFlagsBits.ViewChannel]
                         },
+
                         {
                             id: member.id,
                             allow: [
@@ -146,6 +154,7 @@ module.exports = {
                                 PermissionFlagsBits.ReadMessageHistory
                             ]
                         },
+
                         {
                             id: interaction.user.id,
                             allow: [
@@ -154,6 +163,25 @@ module.exports = {
                                 PermissionFlagsBits.ReadMessageHistory,
                                 PermissionFlagsBits.ManageChannels
                             ]
+                        }
+                    ]
+                });
+
+                await createdChannel.send({
+                    embeds: [
+                        {
+                            color: 0x00ff88,
+
+                            title: `${config.emoji} Test Started`,
+
+                            description:
+                                `👤 **Player**\n<@${member.id}>\n\n` +
+                                `🧑‍💻 **Tester**\n<@${interaction.user.id}>\n\n` +
+                                `⚔️ **Gamemode**\n${config.title}`,
+
+                            footer: {
+                                text: 'PrimeTiers Test Session'
+                            }
                         }
                     ]
                 });
@@ -167,11 +195,12 @@ module.exports = {
             });
         }
 
+        // CLOSE BUTTON
         if (action === 'close') {
 
             if (!interaction.member.roles.cache.has(TESTER_ROLE_ID)) {
                 return interaction.reply({
-                    content: 'Only testers can close queues.',
+                    content: '❌ Only testers can close queues.',
                     ephemeral: true
                 });
             }
@@ -179,8 +208,27 @@ module.exports = {
             activeQueues.delete(mode);
 
             await message.edit({
-                content: `🔒 ${config.title} closed.`,
-                embeds: [],
+                content: '',
+
+                embeds: [
+                    {
+                        color: 0xff3b30,
+
+                        title: `🔒 ${config.title} Queue Closed`,
+
+                        description:
+                            `This testing session has ended. You will be notified here when a new queue opens.\n\n` +
+
+                            `📋 **Reason**\nQueue manually ended by tester\n\n` +
+
+                            `⏰ **Session Ended**\n<t:${Math.floor(Date.now() / 1000)}:F>`,
+
+                        footer: {
+                            text: 'Thank you for testing!'
+                        }
+                    }
+                ],
+
                 components: []
             });
 
@@ -205,12 +253,15 @@ async function updateQueueMessage(message, queueData, config) {
             {
                 color: 0x00ff88,
 
-                title: `${config.emoji} ${config.title} Available!`,
+                title: `${config.emoji} ${config.title} Queue Available!`,
 
                 description:
                     `The queue is now open and updates in real-time.\n\n` +
+
                     `📋 **Queue**\n${queueList}\n\n` +
+
                     `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>\n\n` +
+
                     `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`,
 
                 footer: {
