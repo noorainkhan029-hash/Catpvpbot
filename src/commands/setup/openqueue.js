@@ -23,36 +23,17 @@ module.exports = {
             .getString("gamemode")
             .toLowerCase();
 
-        const queueName = `waitlist-${gamemode}`;
-
-        // If command used inside a waitlist channel,
-        // rename and reuse current channel instead of creating new one
-        if (interaction.channel.name.startsWith("waitlist-")) {
-
-            await interaction.channel.setName(queueName);
-
-            activeQueues.set(gamemode, interaction.channel.id);
-
-            return interaction.reply({
-                content: `✅ Queue opened in this channel: ${interaction.channel}`,
-                ephemeral: true
-            });
-        }
-
-        // Check existing queue from memory
+        // Fix stale queues
         const existing = activeQueues.get(gamemode);
 
         if (existing) {
-            const existingChannel = interaction.guild.channels.cache.get(existing);
+
+            const existingChannel =
+                interaction.guild.channels.cache.get(existing);
 
             if (existingChannel) {
-                await existingChannel.permissionOverwrites.edit(interaction.user.id, {
-                    ViewChannel: true,
-                    SendMessages: true
-                });
-
                 return interaction.reply({
-                    content: `✅ Queue already exists: ${existingChannel}`,
+                    content: "❌ Queue already open.",
                     ephemeral: true
                 });
             }
@@ -60,28 +41,9 @@ module.exports = {
             activeQueues.delete(gamemode);
         }
 
-        // Check existing channel after restart
-        const foundChannel = interaction.guild.channels.cache.find(
-            c => c.name === queueName
-        );
-
-        if (foundChannel) {
-            activeQueues.set(gamemode, foundChannel.id);
-
-            await foundChannel.permissionOverwrites.edit(interaction.user.id, {
-                ViewChannel: true,
-                SendMessages: true
-            });
-
-            return interaction.reply({
-                content: `✅ Existing queue found: ${foundChannel}`,
-                ephemeral: true
-            });
-        }
-
-        // Create new queue channel
+        // Create queue channel
         const channel = await interaction.guild.channels.create({
-            name: queueName,
+            name: `waitlist-${gamemode}`,
             type: ChannelType.GuildText,
             permissionOverwrites: [
                 {
@@ -98,10 +60,12 @@ module.exports = {
             ]
         });
 
+        // Save queue
         activeQueues.set(gamemode, channel.id);
 
+        // Auto role give
         const role = interaction.guild.roles.cache.find(
-            r => r.name.toLowerCase() === queueName
+            r => r.name.toLowerCase() === `waitlist-${gamemode}`
         );
 
         if (role) {
