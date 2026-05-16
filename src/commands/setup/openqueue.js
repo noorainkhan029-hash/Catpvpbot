@@ -1,68 +1,189 @@
 const {
-    SlashCommandBuilder
-} = require("discord.js");
+    SlashCommandBuilder,
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    PermissionFlagsBits
+} = require('discord.js');
 
 const activeQueues = new Map();
 
-const queueChannels = {
-    crystal: "1501875818224423093",
-    nethpot: "1505102908822261860",
-    axe: "1501875962655146014",
-    mace: "1501876037443911800",
-    sword: "1501875903846682634",
-    smp: "1501876179043483648",
-    spearmace: "1501878748285239346"
+const queueConfigs = {
+    sword: {
+        channelId: '1501875903846682634',
+        roleId: '1501876660272631889',
+        emoji: '<:SwordFFA:1389192870824513648>',
+        title: 'Sword Queue'
+    },
+
+    crystal: {
+        channelId: '1501875818224423093',
+        roleId: '1501872130953052331',
+        emoji: '<:Crystal:1388725885829517484>',
+        title: 'Crystal Queue'
+    },
+
+    nethpot: {
+        channelId: '1505102908822261860',
+        roleId: '1501876278536573108',
+        emoji: '<:NethPot:1337343461665275905>',
+        title: 'NethPot Queue'
+    },
+
+    axe: {
+        channelId: '1501875962655146014',
+        roleId: '1501876832440422564',
+        emoji: '<:Axe:1337343463670153226>',
+        title: 'Axe Queue'
+    },
+
+    smp: {
+        channelId: '1501876179043483648',
+        roleId: '1501876369477472439',
+        emoji: '<:SMP:1337343467386441738>',
+        title: 'SMP Queue'
+    },
+
+    mace: {
+        channelId: '1501876037443911800',
+        roleId: '1501876948975095852',
+        emoji: '<:Mace:1360563645465231441>',
+        title: 'Mace Queue'
+    },
+
+    spearmace: {
+        channelId: '1501878748285239346',
+        roleId: '1501877128155631646',
+        emoji: '⚔️',
+        title: 'Spear & Mace Queue'
+    }
 };
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName("openqueue")
-        .setDescription("Open a queue")
+        .setName('openqueue')
+        .setDescription('Open a queue')
         .addStringOption(option =>
             option
-                .setName("gamemode")
-                .setDescription("Gamemode name")
+                .setName('mode')
+                .setDescription('Queue mode')
                 .setRequired(true)
-        ),
+                .addChoices(
+                    { name: 'Sword', value: 'sword' },
+                    { name: 'Crystal', value: 'crystal' },
+                    { name: 'NethPot', value: 'nethpot' },
+                    { name: 'Axe', value: 'axe' },
+                    { name: 'SMP', value: 'smp' },
+                    { name: 'Mace', value: 'mace' },
+                    { name: 'Spear & Mace', value: 'spearmace' }
+                )
+        )
+        .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
 
     async execute(interaction) {
 
-        const gamemode = interaction.options
-            .getString("gamemode")
-            .toLowerCase();
+        const mode = interaction.options.getString('mode');
+        const config = queueConfigs[mode];
 
-        const existing = activeQueues.get(gamemode);
-
-        if (existing) {
+        if (!config) {
             return interaction.reply({
-                content: "❌ Queue already open.",
+                content: 'Invalid gamemode.',
                 ephemeral: true
             });
         }
 
-        const channelId = queueChannels[gamemode];
-
-        if (!channelId) {
-            return interaction.reply({
-                content: "❌ Invalid gamemode.",
-                ephemeral: true
-            });
-        }
-
-        const channel = interaction.guild.channels.cache.get(channelId);
+        const channel = interaction.guild.channels.cache.get(config.channelId);
 
         if (!channel) {
             return interaction.reply({
-                content: "❌ Queue channel not found.",
+                content: 'Queue channel not found.',
                 ephemeral: true
             });
         }
 
-        activeQueues.set(gamemode, channel.id);
+        if (activeQueues.has(mode)) {
+            return interaction.reply({
+                content: 'This queue is already open.',
+                ephemeral: true
+            });
+        }
+
+        const queueData = {
+            players: [],
+            activeTester: interaction.user.id,
+            mode
+        };
+
+        const embed = createQueueEmbed(queueData, config);
+
+        const row1 = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId(`join_${mode}`)
+                .setLabel('Join')
+                .setEmoji('✅')
+                .setStyle(ButtonStyle.Success),
+
+            new ButtonBuilder()
+                .setCustomId(`leave_${mode}`)
+                .setLabel('Leave')
+                .setEmoji('🚪')
+                .setStyle(ButtonStyle.Secondary)
+        );
+
+        const row2 = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId(`next_${mode}`)
+                .setLabel('Next')
+                .setEmoji('⏭️')
+                .setStyle(ButtonStyle.Primary),
+
+            new ButtonBuilder()
+                .setCustomId(`close_${mode}`)
+                .setLabel('Close')
+                .setEmoji('🔒')
+                .setStyle(ButtonStyle.Danger)
+        );
+
+        const message = await channel.send({
+            content: `<@&${config.roleId}> ${config.emoji} ${config.title} is now open.`,
+            embeds: [embed],
+            components: [row1, row2]
+        });
+
+        queueData.messageId = message.id;
+        queueData.channelId = channel.id;
+
+        activeQueues.set(mode, queueData);
 
         await interaction.reply({
             content: `✅ Queue opened in ${channel}`,
             ephemeral: true
         });
-    }
+    },
+
+    activeQueues,
+    queueConfigs
 };
+
+function createQueueEmbed(queueData, config) {
+
+    const queueList = queueData.players.length
+        ? queueData.players
+            .map((id, index) => `${index + 1}. <@${id}>`)
+            .join('\n')
+        : 'No players in queue.';
+
+    return new EmbedBuilder()
+        .setColor('#00ff88')
+        .setTitle(`${config.emoji} ${config.title} Available!`)
+        .setDescription(
+            `The queue is now open and updates in real-time.\n\n` +
+            `📋 **Queue**\n${queueList}\n\n` +
+            `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>\n\n` +
+            `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`
+        )
+        .setFooter({
+            text: 'PrimeTiers Queue'
+        });
+}
