@@ -1,163 +1,141 @@
 const {
-    ModalBuilder,
-    TextInputBuilder,
-    TextInputStyle,
-    ActionRowBuilder,
-    StringSelectMenuBuilder
-} = require("discord.js");
+    Events
+} = require('discord.js');
+
+const {
+    activeQueues,
+    queueConfigs
+} = require('../commands/setup/openqueue');
 
 module.exports = {
-    name: "interactionCreate",
+    name: Events.InteractionCreate,
 
-    async execute(interaction, client) {
-        try {
+    async execute(interaction) {
 
-            // SLASH COMMANDS
-            if (interaction.isChatInputCommand()) {
+        if (!interaction.isButton()) return;
 
-                const command = client.commands.get(interaction.commandName);
+        const [action, mode] = interaction.customId.split('_');
 
-                if (!command) {
-                    return interaction.reply({
-                        content: "❌ This slash command is not registered correctly.",
-                        ephemeral: true
-                    });
-                }
+        const queueData = activeQueues.get(mode);
 
-                await command.execute(interaction, client);
-                return;
-            }
+        if (!queueData) {
+            return interaction.reply({
+                content: 'Queue is not active.',
+                ephemeral: true
+            });
+        }
 
-            // BUTTONS
-            if (interaction.isButton()) {
+        const config = queueConfigs[mode];
 
-                if (
-                    interaction.customId === "join_queue" ||
-                    interaction.customId === "leave_queue" ||
-                    interaction.customId === "next_queue" ||
-                    interaction.customId === "close_queue"
-                ) {
-                    const queueButtons = require("../../interactions/buttons/queueButtons");
-                    await queueButtons(interaction, client);
-                    return;
-                }
+        const channel = interaction.guild.channels.cache.get(queueData.channelId);
 
-                await interaction.deferUpdate().catch(() => {});
+        const message = await channel.messages.fetch(queueData.messageId);
 
-                // REGISTER BUTTON
-                if (interaction.customId === "register") {
+        if (action === 'join') {
 
-                    const selectMenu = new StringSelectMenuBuilder()
-                        .setCustomId("account_type_select")
-                        .setPlaceholder("🔎 Select your account type")
-                        .addOptions([
-                            {
-                                label: "Premium",
-                                description: "Register with premium account",
-                                value: "Premium"
-                            },
-                            {
-                                label: "Cracked",
-                                description: "Register with cracked account",
-                                value: "Cracked"
-                            }
-                        ]);
-
-                    const row = new ActionRowBuilder().addComponents(selectMenu);
-
-                    await interaction.followUp({
-                        content: "# 📝 Profile Registration — Step 1/2\n👀 Select your **account type** below to continue.",
-                        components: [row],
-                        ephemeral: true
-                    });
-
-                    return;
-                }
-            }
-
-            // SELECT MENUS
-            if (interaction.isStringSelectMenu()) {
-
-                // ACCOUNT TYPE SELECT
-                if (interaction.customId === "account_type_select") {
-
-                    const accountType = interaction.values[0];
-
-                    const modal = new ModalBuilder()
-                        .setCustomId(`register_modal_${accountType}`)
-                        .setTitle("Register Profile");
-
-                    const username = new TextInputBuilder()
-                        .setCustomId("username")
-                        .setLabel("Minecraft Username")
-                        .setStyle(TextInputStyle.Short)
-                        .setRequired(true);
-
-                    const skinUrl = new TextInputBuilder()
-                        .setCustomId("skin_url")
-                        .setLabel("Skin URL (optional)")
-                        .setStyle(TextInputStyle.Short)
-                        .setRequired(false);
-
-                    modal.addComponents(
-                        new ActionRowBuilder().addComponents(username),
-                        new ActionRowBuilder().addComponents(skinUrl)
-                    );
-
-                    await interaction.showModal(modal);
-                    return;
-                }
-
-                if (
-                    interaction.customId === "gamemode_select" ||
-                    interaction.customId === "waitlist_select"
-                ) {
-
-                    const value = interaction.values[0];
-
-                    await interaction.reply({
-                        content: `✅ Successfully joined the ${value} waitlist queue.`,
-                        ephemeral: true
-                    });
-
-                    return;
-                }
-            }
-
-            // MODAL SUBMIT
-            if (interaction.isModalSubmit()) {
-
-                if (interaction.customId.startsWith("register_modal_")) {
-
-                    const accountType = interaction.customId.replace("register_modal_", "");
-
-                    const username = interaction.fields.getTextInputValue("username");
-                    const skinUrl = interaction.fields.getTextInputValue("skin_url") || "None";
-
-                    await interaction.reply({
-                        content:
-`✅ Profile Registered\n\n👤 Username: ${username}\n📦 Account Type: ${accountType}\n🎨 Skin URL: ${skinUrl}`,
-                        ephemeral: true
-                    });
-
-                    return;
-                }
-            }
-
-        } catch (error) {
-            console.error("Interaction Error:", error);
-
-            if (interaction.replied || interaction.deferred) {
-                await interaction.followUp({
-                    content: "❌ Something went wrong while processing this interaction.",
+            if (queueData.players.includes(interaction.user.id)) {
+                return interaction.reply({
+                    content: 'You are already in queue.',
                     ephemeral: true
-                }).catch(() => {});
-            } else {
-                await interaction.reply({
-                    content: "❌ Something went wrong while processing this interaction.",
-                    ephemeral: true
-                }).catch(() => {});
+                });
             }
+
+            queueData.players.push(interaction.user.id);
+
+            await updateQueueMessage(message, queueData, config);
+
+            return interaction.reply({
+                content: '✅ Joined queue.',
+                ephemeral: true
+            });
+        }
+
+        if (action === 'leave') {
+
+            queueData.players = queueData.players.filter(
+                id => id !== interaction.user.id
+            );
+
+            await updateQueueMessage(message, queueData, config);
+
+            return interaction.reply({
+                content: '🚪 Left queue.',
+                ephemeral: true
+            });
+        }
+
+        if (action === 'next') {
+
+            if (!interaction.member.permissions.has('ManageChannels')) {
+                return interaction.reply({
+                    content: 'No permission.',
+                    ephemeral: true
+                });
+            }
+
+            queueData.players.shift();
+
+            await updateQueueMessage(message, queueData, config);
+
+            return interaction.reply({
+                content: '⏭️ Moved to next player.',
+                ephemeral: true
+            });
+        }
+
+        if (action === 'close') {
+
+            if (!interaction.member.permissions.has('ManageChannels')) {
+                return interaction.reply({
+                    content: 'No permission.',
+                    ephemeral: true
+                });
+            }
+
+            activeQueues.delete(mode);
+
+            await message.edit({
+                content: `🔒 ${config.title} closed.`,
+                embeds: [],
+                components: []
+            });
+
+            return interaction.reply({
+                content: '🔒 Queue closed.',
+                ephemeral: true
+            });
         }
     }
 };
+
+async function updateQueueMessage(message, queueData, config) {
+
+    const queueList = queueData.players.length
+        ? queueData.players
+            .map((id, index) => `${index + 1}. <@${id}>`)
+            .join('\n')
+        : 'No players in queue.';
+
+    await message.edit({
+        embeds: [
+            {
+                color: 0x00ff88,
+
+                title: `${config.emoji} ${config.title} Available!`,
+
+                description:
+                    `The queue is now open and updates in real-time.\n\n` +
+
+                    `📋 **Queue**\n${queueList}\n\n` +
+
+                    `🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>\n\n` +
+
+                    `🕒 **Last Refresh**\n<t:${Math.floor(Date.now() / 1000)}:T>`,
+
+                footer: {
+                    text: 'PrimeTiers Queue'
+                }
+            }
+        ]
+    });
+}
