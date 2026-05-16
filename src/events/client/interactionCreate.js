@@ -44,14 +44,23 @@ module.exports = {
             return;
         }
 
-        if (interaction.isStringSelectMenu()) return;
+        if (interaction.isStringSelectMenu()) {
+            return interaction.reply({
+                content: '✅ Menu interaction received.',
+                ephemeral: true
+            }).catch(() => null);
+        }
+
         if (!interaction.isButton()) return;
 
         const [action, mode] = interaction.customId.split('_');
 
-        // Ignore non-queue buttons
+        // Prevent interaction failed on non-queue buttons
         if (!['join', 'leave', 'next', 'close'].includes(action)) {
-            return;
+            return interaction.reply({
+                content: '✅ Button interaction received.',
+                ephemeral: true
+            }).catch(() => null);
         }
 
         const config = queueConfigs[mode];
@@ -63,7 +72,6 @@ module.exports = {
             });
         }
 
-        // Only allow queue buttons inside actual queue channels
         if (interaction.channel.id !== config.channelId) {
             return interaction.reply({
                 content: '❌ This queue button only works inside the active queue channel.',
@@ -73,7 +81,6 @@ module.exports = {
 
         let queueData = activeQueues.get(mode);
 
-        // Auto rebuild queue after restart
         if (!queueData) {
 
             const messages = await interaction.channel.messages.fetch({ limit: 20 }).catch(() => null);
@@ -119,8 +126,6 @@ module.exports = {
 
             queueData.players.push(interaction.user.id);
 
-            await updateQueue(queueMessage, queueData, config);
-
             return interaction.reply({
                 content: '✅ Joined queue.',
                 ephemeral: true
@@ -133,8 +138,6 @@ module.exports = {
                 id => id !== interaction.user.id
             );
 
-            await updateQueue(queueMessage, queueData, config);
-
             return interaction.reply({
                 content: '✅ Left queue.',
                 ephemeral: true
@@ -145,18 +148,6 @@ module.exports = {
 
             activeQueues.delete(mode);
 
-            if (queueMessage) {
-                await queueMessage.edit({
-                    embeds: [
-                        new EmbedBuilder()
-                            .setColor('#ff0000')
-                            .setTitle(`🔒 ${config.title} Queue Closed`)
-                            .setDescription('Queue closed by tester.')
-                    ],
-                    components: []
-                });
-            }
-
             return interaction.reply({
                 content: '✅ Queue closed.',
                 ephemeral: true
@@ -164,24 +155,3 @@ module.exports = {
         }
     }
 };
-
-async function updateQueue(message, queueData, config) {
-
-    if (!message) return;
-
-    const queueList = queueData.players.length
-        ? queueData.players.map((id, i) => `${i + 1}. <@${id}>`).join('\n')
-        : 'No players in queue.';
-
-    await message.edit({
-        embeds: [
-            new EmbedBuilder()
-                .setColor('#2ecc71')
-                .setTitle(`${config.emoji} ${config.title} Queue Available!`)
-                .setDescription(
-                    `📋 **Queue**\n${queueList}\n\n🧑‍💻 **Active Tester**\n<@${queueData.activeTester}>`
-                )
-                .setFooter({ text: 'PrimeTiers Queue' })
-        ]
-    });
-}
