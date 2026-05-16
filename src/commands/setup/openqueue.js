@@ -14,49 +14,49 @@ const queueConfigs = {
         channelId: '1501875903846682634',
         roleId: '1501876660272631889',
         emoji: '<:SwordFFA:1389192870824513648>',
-        title: 'Sword Queue'
+        title: '<:SwordFFA:1389192870824513648> Sword Queue'
     },
 
     crystal: {
         channelId: '1501875818224423093',
         roleId: '1501872130953052331',
         emoji: '<:Crystal:1388725885829517484>',
-        title: 'Crystal Queue'
+        title: '<:Crystal:1388725885829517484> Crystal Queue'
     },
 
     nethpot: {
         channelId: '1505102908822261860',
         roleId: '1501876278536573108',
         emoji: '<:NethPot:1337343461665275905>',
-        title: 'NethPot Queue'
+        title: '<:NethPot:1337343461665275905> NethPot Queue'
     },
 
     axe: {
         channelId: '1501875962655146014',
         roleId: '1501876832440422564',
         emoji: '<:Axe:1337343463670153226>',
-        title: 'Axe Queue'
+        title: '<:Axe:1337343463670153226> Axe Queue'
     },
 
     smp: {
         channelId: '1501876179043483648',
         roleId: '1501876369477472439',
         emoji: '<:SMP:1337343467386441738>',
-        title: 'SMP Queue'
+        title: '<:SMP:1337343467386441738> SMP Queue'
     },
 
     mace: {
         channelId: '1501876037443911800',
         roleId: '1501876948975095852',
         emoji: '<:Mace:1360563645465231441>',
-        title: 'Mace Queue'
+        title: '<:Mace:1360563645465231441> Mace Queue'
     },
 
     spearmace: {
         channelId: '1501878748285239346',
         roleId: '1501877128155631646',
         emoji: '⚔️',
-        title: 'Spear & Mace Queue'
+        title: '⚔️ Spear & Mace Queue'
     }
 };
 
@@ -146,7 +146,7 @@ module.exports = {
         );
 
         const message = await channel.send({
-            content: `<@&${config.roleId}> ${config.emoji} ${config.title} is now open.`,
+            content: `<@&${config.roleId}> ${config.title} is now open.`,
             embeds: [embed],
             components: [row1, row2]
         });
@@ -176,7 +176,7 @@ function createQueueEmbed(queueData, config) {
 
     return new EmbedBuilder()
         .setColor('#00ff88')
-        .setTitle(`${config.emoji} ${config.title} Available!`)
+        .setTitle(`${config.title} Available!`)
         .setDescription(
             `The queue is now open and updates in real-time.\n\n` +
             `📋 **Queue**\n${queueList}\n\n` +
