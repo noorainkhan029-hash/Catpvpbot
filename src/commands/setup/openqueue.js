@@ -13,43 +13,50 @@ const queueConfigs = {
     sword: {
         channelId: '1501875903846682634',
         roleId: '1501876660272631889',
-        emoji: '<:SwordFFA:1389192870824513648>',
-        title: '<:SwordFFA:1389192870824513648> Sword Queue'
+        emoji: '<:sword:1505123350585016350>',
+        title: '<:sword:1505123350585016350> Sword Queue'
     },
 
     crystal: {
         channelId: '1501875818224423093',
         roleId: '1501872130953052331',
-        emoji: '<:Crystal:1388725885829517484>',
-        title: '<:Crystal:1388725885829517484> Crystal Queue'
+        emoji: '<:diapot:1505123466507059200>',
+        title: '<:diapot:1505123466507059200> Crystal Queue'
     },
 
     nethpot: {
         channelId: '1505102908822261860',
         roleId: '1501876278536573108',
-        emoji: '<:NethPot:1337343461665275905>',
-        title: '<:NethPot:1337343461665275905> NethPot Queue'
+        emoji: '<:nethpot:1505123275578150953>',
+        title: '<:nethpot:1505123275578150953> NethPot Queue'
     },
 
     axe: {
         channelId: '1501875962655146014',
         roleId: '1501876832440422564',
-        emoji: '<:Axe:1337343463670153226>',
-        title: '<:Axe:1337343463670153226> Axe Queue'
+        emoji: '<:Axe:1505123877221826580>',
+        title: '<:Axe:1505123877221826580> Axe Queue'
     },
 
     smp: {
         channelId: '1501876179043483648',
         roleId: '1501876369477472439',
-        emoji: '<:SMP:1337343467386441738>',
-        title: '<:SMP:1337343467386441738> SMP Queue'
+        emoji: '<:SMP:1505123561206190242>',
+        title: '<:SMP:1505123561206190242> SMP Queue'
     },
 
     mace: {
         channelId: '1501876037443911800',
         roleId: '1501876948975095852',
-        emoji: '<:Mace:1360563645465231441>',
-        title: '<:Mace:1360563645465231441> Mace Queue'
+        emoji: '<:Mace:1505123512455794790>',
+        title: '<:Mace:1505123512455794790> Mace Queue'
+    },
+
+    uhc: {
+        channelId: '1501875903846682634',
+        roleId: '1501876660272631889',
+        emoji: '<:UHC:1505123828412715029>',
+        title: '<:UHC:1505123828412715029> UHC Queue'
     },
 
     spearmace: {
@@ -76,6 +83,7 @@ module.exports = {
                     { name: 'Axe', value: 'axe' },
                     { name: 'SMP', value: 'smp' },
                     { name: 'Mace', value: 'mace' },
+                    { name: 'UHC', value: 'uhc' },
                     { name: 'Spear & Mace', value: 'spearmace' }
                 )
         )
@@ -146,7 +154,7 @@ module.exports = {
         );
 
         const message = await channel.send({
-            content: `<@&${config.roleId}> ${config.title} is now open.`,
+            content: `<@&${config.roleId}> ${config.emoji} ${config.title} is now open.`,
             embeds: [embed],
             components: [row1, row2]
         });
