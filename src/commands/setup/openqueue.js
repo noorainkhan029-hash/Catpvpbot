@@ -14,56 +14,56 @@ const queueConfigs = {
         channelId: '1501875903846682634',
         roleId: '1501876660272631889',
         emoji: '<:sword:1505123350585016350>',
-        title: '<:sword:1505123350585016350> Sword Queue'
+        title: 'Sword'
     },
 
     crystal: {
         channelId: '1501875818224423093',
         roleId: '1501872130953052331',
         emoji: '<:diapot:1505123466507059200>',
-        title: '<:diapot:1505123466507059200> Crystal Queue'
+        title: 'Crystal'
     },
 
     nethpot: {
         channelId: '1505102908822261860',
         roleId: '1501876278536573108',
         emoji: '<:nethpot:1505123275578150953>',
-        title: '<:nethpot:1505123275578150953> NethPot Queue'
+        title: 'NethPot'
     },
 
     axe: {
         channelId: '1501875962655146014',
         roleId: '1501876832440422564',
         emoji: '<:Axe:1505123877221826580>',
-        title: '<:Axe:1505123877221826580> Axe Queue'
+        title: 'Axe'
     },
 
     smp: {
         channelId: '1501876179043483648',
         roleId: '1501876369477472439',
         emoji: '<:SMP:1505123561206190242>',
-        title: '<:SMP:1505123561206190242> SMP Queue'
+        title: 'SMP'
     },
 
     mace: {
         channelId: '1501876037443911800',
         roleId: '1501876948975095852',
         emoji: '<:Mace:1505123512455794790>',
-        title: '<:Mace:1505123512455794790> Mace Queue'
+        title: 'Mace'
     },
 
     uhc: {
         channelId: '1501875903846682634',
         roleId: '1501876660272631889',
         emoji: '<:UHC:1505123828412715029>',
-        title: '<:UHC:1505123828412715029> UHC Queue'
+        title: 'UHC'
     },
 
     spearmace: {
         channelId: '1501878748285239346',
         roleId: '1501877128155631646',
         emoji: '⚔️',
-        title: '⚔️ Spear & Mace Queue'
+        title: 'Spear & Mace'
     }
 };
 
@@ -154,7 +154,7 @@ module.exports = {
         );
 
         const message = await channel.send({
-            content: `<@&${config.roleId}> ${config.emoji} ${config.title} is now open.`,
+            content: `<@&${config.roleId}> ${config.emoji} ${config.title} Queue is now open.`,
             embeds: [embed],
             components: [row1, row2]
         });
@@ -184,7 +184,7 @@ function createQueueEmbed(queueData, config) {
 
     return new EmbedBuilder()
         .setColor('#00ff88')
-        .setTitle(`${config.title} Available!`)
+        .setTitle(`${config.emoji} ${config.title} Queue Available!`)
         .setDescription(
             `The queue is now open and updates in real-time.\n\n` +
             `📋 **Queue**\n${queueList}\n\n` +
