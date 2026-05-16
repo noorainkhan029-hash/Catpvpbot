@@ -1,10 +1,18 @@
 const {
-    SlashCommandBuilder,
-    ChannelType,
-    PermissionFlagsBits
+    SlashCommandBuilder
 } = require("discord.js");
 
 const activeQueues = new Map();
+
+const queueChannels = {
+    crystal: "1501875818224423093",
+    nethpot: "1501875903846682634",
+    axe: "1501875962655146014",
+    mace: "1501876037443911800",
+    sword: "1501876088605773934",
+    smp: "1501876179043483648",
+    spearmace: "1501878748285239346"
+};
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -23,57 +31,37 @@ module.exports = {
             .getString("gamemode")
             .toLowerCase();
 
-        // Fix stale queues
         const existing = activeQueues.get(gamemode);
 
         if (existing) {
-
-            const existingChannel =
-                interaction.guild.channels.cache.get(existing);
-
-            if (existingChannel) {
-                return interaction.reply({
-                    content: "❌ Queue already open.",
-                    ephemeral: true
-                });
-            }
-
-            activeQueues.delete(gamemode);
+            return interaction.reply({
+                content: "❌ Queue already open.",
+                ephemeral: true
+            });
         }
 
-        // Create queue channel
-        const channel = await interaction.guild.channels.create({
-            name: `waitlist-${gamemode}`,
-            type: ChannelType.GuildText,
-            permissionOverwrites: [
-                {
-                    id: interaction.guild.roles.everyone,
-                    deny: [PermissionFlagsBits.ViewChannel]
-                },
-                {
-                    id: interaction.user.id,
-                    allow: [
-                        PermissionFlagsBits.ViewChannel,
-                        PermissionFlagsBits.SendMessages
-                    ]
-                }
-            ]
-        });
+        const channelId = queueChannels[gamemode];
 
-        // Save queue
+        if (!channelId) {
+            return interaction.reply({
+                content: "❌ Invalid gamemode.",
+                ephemeral: true
+            });
+        }
+
+        const channel = interaction.guild.channels.cache.get(channelId);
+
+        if (!channel) {
+            return interaction.reply({
+                content: "❌ Queue channel not found.",
+                ephemeral: true
+            });
+        }
+
         activeQueues.set(gamemode, channel.id);
 
-        // Auto role give
-        const role = interaction.guild.roles.cache.find(
-            r => r.name.toLowerCase() === `waitlist-${gamemode}`
-        );
-
-        if (role) {
-            await interaction.member.roles.add(role);
-        }
-
         await interaction.reply({
-            content: `✅ Queue opened: ${channel}`,
+            content: `✅ Queue opened in ${channel}`,
             ephemeral: true
         });
     }
