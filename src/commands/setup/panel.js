@@ -2,10 +2,9 @@ const {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
-    StringSelectMenuBuilder
+    StringSelectMenuBuilder,
+    EmbedBuilder
 } = require("discord.js");
-
-const emojis = require("../../config/emojis");
 
 module.exports = {
 
@@ -13,18 +12,31 @@ module.exports = {
 
     async execute(message) {
 
+        // Delete old panel messages from bot
+        const messages = await message.channel.messages.fetch({ limit: 20 }).catch(() => null);
+
+        if (messages) {
+            const oldPanels = messages.filter(
+                m =>
+                    m.author.id === message.client.user.id &&
+                    m.embeds.length > 0 &&
+                    m.embeds[0].title?.includes("PrimeTiers Testing Waitlist")
+            );
+
+            for (const [, oldMsg] of oldPanels) {
+                await oldMsg.delete().catch(() => null);
+            }
+        }
+
         const registerButton =
             new ActionRowBuilder()
                 .addComponents(
 
                     new ButtonBuilder()
                         .setCustomId("register")
-                        .setLabel(
-                            "Register / Update Profile"
-                        )
-                        .setStyle(
-                            ButtonStyle.Success
-                        )
+                        .setLabel("Register / Update Profile")
+                        .setEmoji("📝")
+                        .setStyle(ButtonStyle.Success)
                 );
 
         const waitlistDropdown =
@@ -32,104 +44,78 @@ module.exports = {
                 .addComponents(
 
                     new StringSelectMenuBuilder()
-                        .setCustomId(
-                            "waitlist_select"
-                        )
-
+                        .setCustomId("waitlist_select")
                         .setPlaceholder(
-"Select a gamemode to get the waitlist role"
+                            "Select a gamemode to get the waitlist role"
                         )
-
                         .addOptions(
-
                             {
                                 label: "NethPot",
                                 value: "nethpot",
-                                emoji: {
-                                    id: "1337343461665275905"
-                                }
+                                emoji: "⚔️"
                             },
-
                             {
                                 label: "Crystal",
                                 value: "crystal",
-                                emoji: {
-                                    id: "1388725885829517484"
-                                }
+                                emoji: "💎"
                             },
-
                             {
                                 label: "Sword",
                                 value: "sword",
-                                emoji: {
-                                    id: "1389192870824513648"
-                                }
+                                emoji: "🗡️"
                             },
-
                             {
                                 label: "Axe",
                                 value: "axe",
-                                emoji: {
-                                    id: "1337343463670153226"
-                                }
+                                emoji: "🪓"
                             },
-
                             {
                                 label: "Mace",
                                 value: "mace",
-                                emoji: {
-                                    id: "1360563645465231441"
-                                }
+                                emoji: "🔨"
                             },
-
                             {
                                 label: "SMP",
                                 value: "smp",
-                                emoji: {
-                                    id: "1337343467386441738"
-                                }
+                                emoji: "🌍"
                             }
                         )
                 );
 
-        await message.channel.send({
+        const embed = new EmbedBuilder()
+            .setColor("#ED4245")
+            .setTitle("📋 PrimeTiers Testing Waitlist & Roles")
+            .setDescription(
+`## Step 1: Register Your Profile
+Click the **Register / Update Profile** button to save your IGN and account type.
 
-            embeds: [{
+## Step 2: Get a Waitlist Role
+After registering, use the dropdown to select a gamemode and receive its waitlist role (**5-day cooldown** per gamemode).
 
-                color: 0xED4245,
+• **Username:** the account you will be testing on
+• **Account Type:** Premium or Cracked
 
-                title:
-"📋 MCTiers Testing Waitlist & Roles",
-
-                description:
-
-`# Step 1: Register Your Profile
-
-Click the Register / Update Profile button to save your IGN and account type.
-
-# Step 2: Get a Waitlist Role
-
-After registering, use the dropdown to select a gamemode and receive its waitlist role.
-
-• Username: the account you will be testing on
-• Account Type: Premium or Cracked
-
-# 👾 Skin URL (Cracked Only)
-
+## 👾 Skin URL (Cracked Only)
 • Mineskin.org → upload skin → Generate
 • Copy Image Address from the preview
 • Paste that URL in the register form
 
 ⚠️ Failure to provide authentic information may result in a denied test.
 
-MCTiers Queue System`
-            }],
+PrimeTiers | Queue System`
+            );
 
+        await message.channel.send({
+            embeds: [embed],
             components: [
                 registerButton,
                 waitlistDropdown
             ]
         });
+
+        await message.reply({
+            content: "✅ Professional register panel sent."
+        }).catch(() => null);
 
         await message.delete().catch(() => {});
     }
