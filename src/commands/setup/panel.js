@@ -25,6 +25,7 @@ module.exports = {
                 return (
                     embed.title?.includes("PrimeTiers") ||
                     embed.title?.includes("PrimePVP") ||
+                    embed.title?.includes("MCTiers") ||
                     embed.description?.includes("Register Your Profile") ||
                     embed.description?.includes("waitlist role")
                 );
@@ -46,7 +47,7 @@ module.exports = {
         const waitlistDropdown = new ActionRowBuilder().addComponents(
             new StringSelectMenuBuilder()
                 .setCustomId("waitlist_select")
-                .setPlaceholder("Select a gamemode to get the waitlist role")
+                .setPlaceholder("Select Gamemode")
                 .addOptions(
                     {
                         label: "NethPot",
@@ -82,8 +83,8 @@ module.exports = {
         );
 
         const embed = new EmbedBuilder()
-            .setColor("#ED4245")
-            .setTitle("📋 PrimeTiers Testing Waitlist & Roles")
+            .setColor("#ff3131")
+            .setTitle("📋 MCTiers Testing Waitlist & Roles")
             .setDescription(
 `## Step 1: Register Your Profile
 Click the **Register / Update Profile** button to save your IGN and account type.
@@ -94,14 +95,14 @@ After registering, use the dropdown to select a gamemode and receive its waitlis
 • **Username:** the account you will be testing on
 • **Account Type:** Premium or Cracked
 
-## 👾 Skin URL (Cracked Only)
+👾 **Skin URL (Cracked Only)**
 • Mineskin.org → upload skin → Generate
 • Copy Image Address from the preview
 • Paste that URL in the register form
 
 ⚠️ Failure to provide authentic information may result in a denied test.
 
-PrimeTiers | Queue System`
+**MCTiers**`
             );
 
         await message.channel.send({
@@ -109,7 +110,6 @@ PrimeTiers | Queue System`
             components: [registerButton, waitlistDropdown]
         });
 
-        // Delete command message completely
         await message.delete().catch(() => null);
     }
 };
