@@ -12,75 +12,74 @@ module.exports = {
 
     async execute(message) {
 
-        // Delete old panel messages from bot
-        const messages = await message.channel.messages.fetch({ limit: 20 }).catch(() => null);
+        // Delete ALL old panel embeds from bot
+        const messages = await message.channel.messages.fetch({ limit: 100 }).catch(() => null);
 
         if (messages) {
-            const oldPanels = messages.filter(
-                m =>
-                    m.author.id === message.client.user.id &&
-                    m.embeds.length > 0 &&
-                    m.embeds[0].title?.includes("PrimeTiers Testing Waitlist")
-            );
+            const oldPanels = messages.filter(m => {
+                if (m.author.id !== message.client.user.id) return false;
+                if (!m.embeds.length) return false;
+
+                const embed = m.embeds[0];
+
+                return (
+                    embed.title?.includes("PrimeTiers") ||
+                    embed.title?.includes("PrimePVP") ||
+                    embed.description?.includes("Register Your Profile") ||
+                    embed.description?.includes("waitlist role")
+                );
+            });
 
             for (const [, oldMsg] of oldPanels) {
                 await oldMsg.delete().catch(() => null);
             }
         }
 
-        const registerButton =
-            new ActionRowBuilder()
-                .addComponents(
+        const registerButton = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId("register")
+                .setLabel("Register / Update Profile")
+                .setEmoji("📝")
+                .setStyle(ButtonStyle.Success)
+        );
 
-                    new ButtonBuilder()
-                        .setCustomId("register")
-                        .setLabel("Register / Update Profile")
-                        .setEmoji("📝")
-                        .setStyle(ButtonStyle.Success)
-                );
-
-        const waitlistDropdown =
-            new ActionRowBuilder()
-                .addComponents(
-
-                    new StringSelectMenuBuilder()
-                        .setCustomId("waitlist_select")
-                        .setPlaceholder(
-                            "Select a gamemode to get the waitlist role"
-                        )
-                        .addOptions(
-                            {
-                                label: "NethPot",
-                                value: "nethpot",
-                                emoji: "⚔️"
-                            },
-                            {
-                                label: "Crystal",
-                                value: "crystal",
-                                emoji: "💎"
-                            },
-                            {
-                                label: "Sword",
-                                value: "sword",
-                                emoji: "🗡️"
-                            },
-                            {
-                                label: "Axe",
-                                value: "axe",
-                                emoji: "🪓"
-                            },
-                            {
-                                label: "Mace",
-                                value: "mace",
-                                emoji: "🔨"
-                            },
-                            {
-                                label: "SMP",
-                                value: "smp",
-                                emoji: "🌍"
-                            }
-                        )
-                );
+        const waitlistDropdown = new ActionRowBuilder().addComponents(
+            new StringSelectMenuBuilder()
+                .setCustomId("waitlist_select")
+                .setPlaceholder("Select a gamemode to get the waitlist role")
+                .addOptions(
+                    {
+                        label: "NethPot",
+                        value: "nethpot",
+                        emoji: "⚔️"
+                    },
+                    {
+                        label: "Crystal",
+                        value: "crystal",
+                        emoji: "💎"
+                    },
+                    {
+                        label: "Sword",
+                        value: "sword",
+                        emoji: "🗡️"
+                    },
+                    {
+                        label: "Axe",
+                        value: "axe",
+                        emoji: "🪓"
+                    },
+                    {
+                        label: "Mace",
+                        value: "mace",
+                        emoji: "🔨"
+                    },
+                    {
+                        label: "SMP",
+                        value: "smp",
+                        emoji: "🌍"
+                    }
+                )
+        );
 
         const embed = new EmbedBuilder()
             .setColor("#ED4245")
@@ -107,16 +106,10 @@ PrimeTiers | Queue System`
 
         await message.channel.send({
             embeds: [embed],
-            components: [
-                registerButton,
-                waitlistDropdown
-            ]
+            components: [registerButton, waitlistDropdown]
         });
 
-        await message.reply({
-            content: "✅ Professional register panel sent."
-        }).catch(() => null);
-
-        await message.delete().catch(() => {});
+        // Delete command message completely
+        await message.delete().catch(() => null);
     }
 };
