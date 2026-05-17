@@ -61,7 +61,7 @@ module.exports = {
                     return await interaction.reply({
                         content: 'Select your Minecraft account type.',
                         components: [row],
-                        ephemeral: true
+                        flags: 64
                     });
                 }
             }
@@ -94,7 +94,7 @@ module.exports = {
 
                     return await interaction.reply({
                         content: `✅ Selected ${interaction.values[0]} waitlist role.`,
-                        ephemeral: true
+                        flags: 64
                     });
                 }
 
@@ -164,7 +164,7 @@ module.exports = {
                     return await interaction.reply({
                         content: `✅ Profile saved successfully.\nIGN: ${ign}\nAccount Type: ${accountType}\n\nNow select your waitlist role below.`,
                         components: [row],
-                        ephemeral: true
+                        flags: 64
                     });
                 }
 
@@ -184,7 +184,7 @@ module.exports = {
             if (!config) {
                 return interaction.reply({
                     content: '❌ Invalid queue mode.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -193,7 +193,7 @@ module.exports = {
             if (!queueData) {
                 return interaction.reply({
                     content: '❌ Queue not active.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -203,7 +203,7 @@ module.exports = {
             if (!interaction.replied && !interaction.deferred) {
                 await interaction.reply({
                     content: '❌ Interaction failed. Check Railway logs.',
-                    ephemeral: true
+                    flags: 64
                 }).catch(() => {});
             }
         }
