@@ -27,12 +27,7 @@ module.exports = {
                 const command = interaction.client.commands.get(interaction.commandName);
                 if (!command) return;
 
-                try {
-                    await command.execute(interaction);
-                } catch (err) {
-                    console.error(err);
-                }
-
+                await command.execute(interaction);
                 return;
             }
 
@@ -41,44 +36,8 @@ module.exports = {
 
                 if (interaction.customId === 'register_profile' || interaction.customId === 'register') {
 
-                    const select = new StringSelectMenuBuilder()
-                        .setCustomId('account_type_select')
-                        .setPlaceholder('Select account type')
-                        .addOptions([
-                            {
-                                label: 'Premium',
-                                value: 'premium',
-                                emoji: '💎'
-                            },
-                            {
-                                label: 'Cracked',
-                                value: 'cracked',
-                                emoji: '🪨'
-                            }
-                        ]);
-
-                    const row = new ActionRowBuilder().addComponents(select);
-
-                    await interaction.reply({
-                        content: 'Select your Minecraft account type below.',
-                        components: [row],
-                        ephemeral: true
-                    });
-
-                    return;
-                }
-            }
-
-            // SELECT MENUS
-            if (interaction.isStringSelectMenu()) {
-
-                // ACCOUNT TYPE SELECT
-                if (interaction.customId === 'account_type_select') {
-
-                    const accountType = interaction.values[0];
-
                     const modal = new ModalBuilder()
-                        .setCustomId(`register_modal_${accountType}`)
+                        .setCustomId('register_modal')
                         .setTitle('PrimePVP Registration');
 
                     const ignInput = new TextInputBuilder()
@@ -88,19 +47,30 @@ module.exports = {
                         .setRequired(true)
                         .setPlaceholder('Enter your Minecraft IGN');
 
+                    const typeInput = new TextInputBuilder()
+                        .setCustomId('account_type')
+                        .setLabel('Premium or Cracked')
+                        .setStyle(TextInputStyle.Short)
+                        .setRequired(true)
+                        .setPlaceholder('premium / cracked');
+
                     modal.addComponents(
-                        new ActionRowBuilder().addComponents(ignInput)
+                        new ActionRowBuilder().addComponents(ignInput),
+                        new ActionRowBuilder().addComponents(typeInput)
                     );
 
                     await interaction.showModal(modal);
                     return;
                 }
+            }
 
-                // WAITLIST ROLE SELECT
-                if (interaction.customId === 'waitlist_role_select' || interaction.customId === 'waitlist_select') {
+            // WAITLIST SELECT
+            if (interaction.isStringSelectMenu()) {
+
+                if (interaction.customId === 'waitlist_role_select') {
 
                     await interaction.reply({
-                        content: `✅ You selected the ${interaction.values[0]} waitlist role.`,
+                        content: `✅ You selected ${interaction.values[0]} queue.`,
                         ephemeral: true
                     });
 
@@ -111,10 +81,10 @@ module.exports = {
             // MODAL SUBMIT
             if (interaction.isModalSubmit()) {
 
-                if (interaction.customId.startsWith('register_modal_')) {
+                if (interaction.customId === 'register_modal') {
 
-                    const accountType = interaction.customId.split('_')[2];
                     const ign = interaction.fields.getTextInputValue('minecraft_ign');
+                    const accountType = interaction.fields.getTextInputValue('account_type');
 
                     let profiles = {};
 
@@ -123,7 +93,7 @@ module.exports = {
                             profiles = JSON.parse(fs.readFileSync(profilesPath, 'utf8'));
                         }
                     } catch (err) {
-                        console.error('Profile Read Error:', err);
+                        console.error(err);
                     }
 
                     profiles[interaction.user.id] = {
@@ -171,7 +141,7 @@ module.exports = {
                     const row = new ActionRowBuilder().addComponents(waitlistMenu);
 
                     await interaction.reply({
-                        content: `✅ Your profile has been saved permanently.\n\nIGN: ${ign}\nAccount Type: ${accountType}\n\nNow select your waitlist role below.`,
+                        content: `✅ Profile Saved Successfully\n\nIGN: ${ign}\nAccount Type: ${accountType}`,
                         components: [row],
                         ephemeral: true
                     });
@@ -210,15 +180,11 @@ module.exports = {
         } catch (error) {
             console.error('Interaction Error:', error);
 
-            try {
-                if (!interaction.replied && !interaction.deferred) {
-                    await interaction.reply({
-                        content: '❌ Interaction failed. Check Railway logs.',
-                        ephemeral: true
-                    });
-                }
-            } catch (err) {
-                console.error('Reply Error:', err);
+            if (!interaction.replied && !interaction.deferred) {
+                await interaction.reply({
+                    content: '❌ Interaction failed. Check Railway logs.',
+                    ephemeral: true
+                }).catch(() => {});
             }
         }
     }
