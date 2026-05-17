@@ -7,12 +7,15 @@ const {
     StringSelectMenuBuilder
 } = require('discord.js');
 
+const fs = require('fs');
+const path = require('path');
+
 const {
     activeQueues,
     queueConfigs
 } = require('../../commands/setup/openqueue');
 
-const Profile = require('../../models/Profile');
+const profilesPath = path.join(__dirname, '../../data/profiles.json');
 
 module.exports = {
     name: Events.InteractionCreate,
@@ -33,7 +36,6 @@ module.exports = {
                 return;
             }
 
-            // REGISTER BUTTON
             if (interaction.isButton()) {
 
                 if (interaction.customId === 'register_profile' || interaction.customId === 'register') {
@@ -60,14 +62,12 @@ module.exports = {
                         content: 'Select your Minecraft account type.',
                         components: [row],
                         ephemeral: true
-                    }).catch(console.error);
+                    });
                 }
             }
 
-            // DROPDOWNS
             if (interaction.isStringSelectMenu()) {
 
-                // ACCOUNT TYPE SELECT
                 if (interaction.customId === 'account_type_select') {
 
                     const accountType = interaction.values[0];
@@ -87,44 +87,46 @@ module.exports = {
                         new ActionRowBuilder().addComponents(ignInput)
                     );
 
-                    return await interaction.showModal(modal).catch(console.error);
+                    return await interaction.showModal(modal);
                 }
 
-                // WAITLIST DROPDOWN
                 if (interaction.customId === 'waitlist_role_select' || interaction.customId === 'waitlist_select') {
 
                     return await interaction.reply({
                         content: `✅ Selected ${interaction.values[0]} waitlist role.`,
                         ephemeral: true
-                    }).catch(console.error);
+                    });
                 }
 
                 return;
             }
 
-            // MODAL SUBMIT
             if (interaction.isModalSubmit()) {
 
                 if (interaction.customId.startsWith('register_modal_')) {
 
                     const accountType = interaction.customId.split('_')[2];
-
                     const ign = interaction.fields.getTextInputValue('minecraft_ign');
 
-                    await Profile.findOneAndUpdate(
-                        {
-                            userId: interaction.user.id
-                        },
-                        {
-                            userId: interaction.user.id,
-                            ign,
-                            accountType
-                        },
-                        {
-                            upsert: true,
-                            new: true
+                    let profiles = {};
+
+                    try {
+                        if (fs.existsSync(profilesPath)) {
+                            profiles = JSON.parse(fs.readFileSync(profilesPath, 'utf8'));
                         }
-                    );
+                    } catch (err) {
+                        console.error(err);
+                    }
+
+                    profiles[interaction.user.id] = {
+                        discordId: interaction.user.id,
+                        username: interaction.user.username,
+                        ign,
+                        accountType
+                    };
+
+                    fs.mkdirSync(path.dirname(profilesPath), { recursive: true });
+                    fs.writeFileSync(profilesPath, JSON.stringify(profiles, null, 2));
 
                     const waitlistMenu = new StringSelectMenuBuilder()
                         .setCustomId('waitlist_role_select')
@@ -133,54 +135,42 @@ module.exports = {
                             {
                                 label: 'Sword',
                                 value: 'sword',
-                                emoji: {
-                                    id: '1505123350585016350'
-                                }
+                                emoji: { id: '1505123350585016350' }
                             },
                             {
                                 label: 'Crystal',
                                 value: 'crystal',
-                                emoji: {
-                                    id: '1505170405831217192'
-                                }
+                                emoji: { id: '1505170405831217192' }
                             },
                             {
                                 label: 'NethPot',
                                 value: 'nethpot',
-                                emoji: {
-                                    id: '1505123275578150953'
-                                }
+                                emoji: { id: '1505123275578150953' }
                             },
                             {
                                 label: 'Axe',
                                 value: 'axe',
-                                emoji: {
-                                    id: '1505123877221826580'
-                                }
+                                emoji: { id: '1505123877221826580' }
                             },
                             {
                                 label: 'SMP',
                                 value: 'smp',
-                                emoji: {
-                                    id: '1505123561206190242'
-                                }
+                                emoji: { id: '1505123561206190242' }
                             }
                         ]);
 
-                    const row = new ActionRowBuilder()
-                        .addComponents(waitlistMenu);
+                    const row = new ActionRowBuilder().addComponents(waitlistMenu);
 
                     return await interaction.reply({
                         content: `✅ Profile saved successfully.\nIGN: ${ign}\nAccount Type: ${accountType}\n\nNow select your waitlist role below.`,
                         components: [row],
                         ephemeral: true
-                    }).catch(console.error);
+                    });
                 }
 
                 return;
             }
 
-            // QUEUE BUTTONS
             if (!interaction.isButton()) return;
 
             const [action, mode] = interaction.customId.split('_');
@@ -209,6 +199,13 @@ module.exports = {
 
         } catch (error) {
             console.error('Interaction Error:', error);
+
+            if (!interaction.replied && !interaction.deferred) {
+                await interaction.reply({
+                    content: '❌ Interaction failed. Check Railway logs.',
+                    ephemeral: true
+                }).catch(() => {});
+            }
         }
     }
 };
