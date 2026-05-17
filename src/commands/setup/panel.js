@@ -12,7 +12,7 @@ module.exports = {
 
     async execute(message) {
 
-        // Delete ALL old panel embeds from bot
+        // Delete old register panels
         const messages = await message.channel.messages.fetch({ limit: 100 }).catch(() => null);
 
         if (messages) {
@@ -23,8 +23,6 @@ module.exports = {
                 const embed = m.embeds[0];
 
                 return (
-                    embed.title?.includes("PrimeTiers") ||
-                    embed.title?.includes("PrimePVP") ||
                     embed.title?.includes("MCTiers") ||
                     embed.description?.includes("Register Your Profile") ||
                     embed.description?.includes("waitlist role")
@@ -47,37 +45,63 @@ module.exports = {
         const waitlistDropdown = new ActionRowBuilder().addComponents(
             new StringSelectMenuBuilder()
                 .setCustomId("waitlist_select")
-                .setPlaceholder("Select Gamemode")
+                .setPlaceholder("Select Your Gamemode")
                 .addOptions(
                     {
-                        label: "NethPot",
-                        value: "nethpot",
-                        emoji: "⚔️"
+                        label: "Sword",
+                        value: "sword",
+                        emoji: {
+                            id: "1505123350585016350",
+                            name: "sword"
+                        }
                     },
                     {
                         label: "Crystal",
                         value: "crystal",
-                        emoji: "💎"
+                        emoji: {
+                            id: "1505170405831217192",
+                            name: "Crystal"
+                        }
                     },
                     {
-                        label: "Sword",
-                        value: "sword",
-                        emoji: "🗡️"
+                        label: "NethPot",
+                        value: "nethpot",
+                        emoji: {
+                            id: "1505123275578150953",
+                            name: "nethpot"
+                        }
                     },
                     {
                         label: "Axe",
                         value: "axe",
-                        emoji: "🪓"
-                    },
-                    {
-                        label: "Mace",
-                        value: "mace",
-                        emoji: "🔨"
+                        emoji: {
+                            id: "1505123877221826580",
+                            name: "Axe"
+                        }
                     },
                     {
                         label: "SMP",
                         value: "smp",
-                        emoji: "🌍"
+                        emoji: {
+                            id: "1505123561206190242",
+                            name: "SMP"
+                        }
+                    },
+                    {
+                        label: "Mace",
+                        value: "mace",
+                        emoji: {
+                            id: "1505123512455794790",
+                            name: "Mace"
+                        }
+                    },
+                    {
+                        label: "UHC",
+                        value: "uhc",
+                        emoji: {
+                            id: "1505123828412715029",
+                            name: "UHC"
+                        }
                     }
                 )
         );
@@ -86,24 +110,28 @@ module.exports = {
             .setColor("#ff3131")
             .setTitle("📋 MCTiers Testing Waitlist & Roles")
             .setDescription(
-`## Step 1: Register Your Profile
+`## 📝 Step 1: Register Your Profile
 Click the **Register / Update Profile** button to save your IGN and account type.
 
-## Step 2: Get a Waitlist Role
-After registering, use the dropdown to select a gamemode and receive its waitlist role (**5-day cooldown** per gamemode).
+## 🎮 Step 2: Get a Waitlist Role
+After registering, use the dropdown below to receive your gamemode waitlist role.
 
-• **Username:** the account you will be testing on
+### 📌 Registration Information
+• **Username:** Minecraft account you will test on
 • **Account Type:** Premium or Cracked
 
-👾 **Skin URL (Cracked Only)**
-• Mineskin.org → upload skin → Generate
-• Copy Image Address from the preview
-• Paste that URL in the register form
+### 👾 Skin URL (Cracked Only)
+• Upload your skin on Mineskin.org
+• Copy the generated image address
+• Paste it into the register form
 
 ⚠️ Failure to provide authentic information may result in a denied test.
 
-**MCTiers**`
-            );
+**MCTiers Queue System**`
+            )
+            .setFooter({
+                text: "MCTiers • Professional Queue System"
+            });
 
         await message.channel.send({
             embeds: [embed],
