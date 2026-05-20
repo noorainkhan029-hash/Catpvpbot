@@ -5,11 +5,29 @@ const {
     EmbedBuilder
 } = require("discord.js");
 
+const PANEL_CHANNEL_ID = "1501860819611422801";
+const ALLOWED_ROLES = [
+    "1498188043016999012",
+    "1501510241928609863"
+];
+
 module.exports = {
 
     name: "panel",
 
     async execute(message) {
+
+        if (message.channel.id !== PANEL_CHANNEL_ID) {
+            return message.reply("❌ You can only use this command in the register channel.");
+        }
+
+        const hasPermission = message.member.roles.cache.some(role =>
+            ALLOWED_ROLES.includes(role.id)
+        );
+
+        if (!hasPermission) {
+            return message.reply("❌ You do not have permission to use this command.");
+        }
 
         const messages = await message.channel.messages.fetch({ limit: 100 }).catch(() => null);
 
@@ -22,8 +40,7 @@ module.exports = {
 
                 return (
                     embed.title?.includes("MCTiers") ||
-                    embed.description?.includes("Register Your Profile") ||
-                    embed.description?.includes("waitlist role")
+                    embed.description?.includes("PvP profile")
                 );
             });
 
@@ -32,41 +49,39 @@ module.exports = {
             }
         }
 
-        const registerButton = new ActionRowBuilder().addComponents(
+        const buttons = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
-                .setCustomId("register")
-                .setLabel("Register / Update Profile")
+                .setCustomId("register_profile")
+                .setLabel("Register")
                 .setEmoji("📝")
-                .setStyle(ButtonStyle.Success)
+                .setStyle(ButtonStyle.Success),
+
+            new ButtonBuilder()
+                .setCustomId("register_profile")
+                .setLabel("Update Profile")
+                .setEmoji("🔄")
+                .setStyle(ButtonStyle.Secondary),
+
+            new ButtonBuilder()
+                .setCustomId("rules_panel")
+                .setLabel("Rules")
+                .setEmoji("📜")
+                .setStyle(ButtonStyle.Primary)
         );
 
         const embed = new EmbedBuilder()
             .setColor("#ff3131")
-            .setTitle("📋 MCTiers Testing Waitlist & Roles")
+            .setTitle("📋 MCTiers v2 Registration")
             .setDescription(
-`## 📝 Step 1: Register Your Profile
-Click the **Register / Update Profile** button below.
-
-## 🎮 Step 2: Choose Account Type
-Select whether your Minecraft account is Premium or Cracked.
-
-## 👤 Step 3: Enter Minecraft Username
-Enter the username you will use during your tier test.
-
-## 🎯 Step 4: Select Waitlist Role
-After registration, the bot will automatically show the waitlist dropdown.
-
-⚠️ Providing fake information may result in denied testing.
-
-**MCTiers Queue System**`
+`Welcome to **MCTiers v2**.\n\nRegister your PvP profile to:\n• Access tier-test queues\n• Unlock gamemode waitlists\n• Save your Minecraft username\n• Receive cooldown tracking\n• Update your profile anytime\n\nSelect an option below to continue.`
             )
             .setFooter({
-                text: "MCTiers • Professional Queue System"
+                text: "MCTiers v2 • Professional Tier Test System"
             });
 
         await message.channel.send({
             embeds: [embed],
-            components: [registerButton]
+            components: [buttons]
         });
 
         await message.delete().catch(() => null);
